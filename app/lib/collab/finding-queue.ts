@@ -10,6 +10,7 @@ import type * as Y from 'yjs';
 import { findingKey } from '~/hooks/findings/shared';
 import { buildCollabFindingsApi, type CollabFindingsApi, type CollabFindingsDeps } from './collab-findings-api';
 import { appendPendingPhotoToDefect } from './defect-photo-binding';
+import { echoFinding } from './finding-notes';
 import { appendPendingPhoto } from './results-binding';
 
 /** Everything that can wait in the queue: the findings writes plus a captured photo. */
@@ -36,11 +37,44 @@ export function buildQueueableApi(doc: Y.Doc, deps: CollabFindingsDeps): Queueab
 
 const keyOf = (inspectionId: string): string => `oi:finding-queue:${inspectionId}`;
 
-export interface QueuedWrite {
-    /** The unit that was active when the write was made, not when it runs. */
-    unit: string | null;
-    name: keyof QueueableApi;
-    args: unknown[];
+export type QueuedWrite = {
+    [K in keyof QueueableApi]: { unit: string | null; name: K; args: Parameters<QueueableApi[K]> };
+}[keyof QueueableApi];
+
+/**
+ * Controlled fields read the result map on every keystroke and remount. Apply
+ * the same pending changes on a fresh edit and after a reload, without seeding
+ * the Y.Doc before its first sync (#143).
+ */
+export function echoQueuedWrite(
+    setResults: CollabFindingsDeps['setResults'],
+    { unit, name, args }: QueuedWrite,
+): void {
+    switch (name) {
+        case 'commitNotes':
+            return echoFinding(setResults, unit, args[0], args[1], { notes: args[2] });
+        case 'setRating':
+            return echoFinding(setResults, unit, args[0], args[1], { rating: args[2] });
+        case 'setItemValue':
+            return echoFinding(setResults, unit, args[0], args[1], { value: args[2] });
+        case 'setItemAttribute': {
+            const [section, item, field, value] = args;
+            return echoFinding(setResults, unit, section, item, ({ attributes }) => ({
+                attributes: { ...attributes, [field]: value },
+            }));
+        }
+        case 'setDefectFields': {
+            const [section, item, cannedId, patch] = args;
+            return echoFinding(setResults, unit, section, item, ({ tabs }) => {
+                const rows = tabs?.defects ?? [];
+                // A template can include a defect before it has a saved row.
+                const defects = rows.some(row => row.cannedId === cannedId)
+                    ? rows.map(row => row.cannedId === cannedId ? { ...row, ...patch } : row)
+                    : [...rows, { cannedId, included: true, ...patch }];
+                return { tabs: { ...tabs, defects } };
+            });
+        }
+    }
 }
 
 export function readFindingQueue(inspectionId: string): QueuedWrite[] {

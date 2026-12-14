@@ -103,7 +103,7 @@ export interface CollabFindingsApi {
         sectionId: string,
         itemId: string,
         cannedId: string,
-        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
+        patch: { category?: string | null; location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
     ) => void;
     setCannedChoices: (
         sectionId: string,
@@ -209,13 +209,8 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         setDirty(true);
     };
 
-    const setDefectFields = (
-        sectionId: string,
-        itemId: string,
-        cannedId: string,
-        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
-    ): void => {
-        bindingSetDefectFields(doc, sectionId, itemId, cannedId, patch as Record<string, unknown>, unit);
+    const setDefectFields: CollabFindingsApi['setDefectFields'] = (sectionId, itemId, cannedId, patch) => {
+        bindingSetDefectFields(doc, sectionId, itemId, cannedId, patch, unit);
         setDirty(true);
     };
 

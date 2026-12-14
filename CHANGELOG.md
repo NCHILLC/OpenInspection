@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- The inspection editor now keeps typed values, defect severity choices and batch ratings entered while waiting for the first sync.
+
 ### Added
 
 - Staff can explicitly apply a corrected ISN template mapping to an untouched report; opened or written reports are protected.
