@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
 import type { AutoAdvanceMode } from '~/lib/rating-levels';
+import { DEFAULT_AGENT_REPAIR_ACCESS } from '../../server/lib/people/agent-repair-access';
 import type { ReportLinkTtl } from '../../server/lib/report-link-ttl';
 
 type RequireDefectFields = 'none' | 'location' | 'trade' | 'both';
@@ -18,7 +19,7 @@ export interface InspectionPrefs {
      *  tenant-wide. 'none' (default) = gaps warn but never block. */
     requireDefectFields: RequireDefectFields;
     /** IA-35 / IA-73 — tenant policy for agent access to the repair list.
-     *  'readwrite' (default) = agents may view and edit. */
+     *  'read' (default) = agents may view only; 'readwrite' = view and edit. */
     agentRepairAccess: 'off' | 'read' | 'readwrite';
     /** IA-36 ⑤ — how long a newly minted report link stays usable.
      *  'never' (default) = open-ended, the shipped behaviour. Mirrors
@@ -32,7 +33,7 @@ const DEFAULTS: InspectionPrefs = {
     autoAdvanceDelayMs: 200,
     pinnedTagIds:       [],
     requireDefectFields: 'none',
-    agentRepairAccess: 'readwrite',
+    agentRepairAccess: DEFAULT_AGENT_REPAIR_ACCESS,
     reportLinkTtl: 'never',
 };
 

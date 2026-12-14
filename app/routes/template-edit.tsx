@@ -417,7 +417,7 @@ export default function TemplateEditPage() {
       itemLabel: selectedItem.label,
       severity: TAB_SEVERITY[libraryTab], // hard severity filter = the tab
     };
-    if (section?.title) ctx.section = section.title; // hard item-context filter
+    if (section?.title) ctx.section = section.title; // item context; the hook sends it in Auto mode only
     const q = commentLibrarySearch.trim();
     if (q.length >= 2) ctx.search = q;
     let cancelled = false;
@@ -445,7 +445,6 @@ export default function TemplateEditPage() {
   }
 
   function openCommentLibrary(tab: CannedTab) {
-    comments.setFilterMode("auto"); // ensure item context rides fetchFiltered
     setCommentLibrarySearch("");
     setCommentLibrarySelectedIdx(0);
     setLibraryTab(tab);
@@ -640,13 +639,13 @@ export default function TemplateEditPage() {
         )}
       </div>
 
-      {/* Comment library drawer (shared with inspection editor; hard-filtered) */}
+      {/* Comment library drawer (shared with inspection editor; auto/all via the shared hook, severity pinned by tab) */}
       {libraryTab && selectedItem && section && (
         <CommentLibraryDrawer
           open              // required prop (CommentLibraryDrawer.tsx: `open: boolean`); host mounts only while open
           comments={{
-            filterMode: "auto",            // locked: item context always rides
-            setFilterMode: () => {},       // template hard-filters — no auto/all toggle
+            filterMode: comments.filterMode,
+            setFilterMode: comments.setFilterMode,
             sort: comments.sort,
             setSort: comments.setSort,
             touchSnippet: comments.touchSnippet,

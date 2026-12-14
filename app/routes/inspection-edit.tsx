@@ -37,6 +37,7 @@ import { FullscreenToggle } from "~/components/editor/FullscreenToggle";
 import { ItemList } from "~/components/editor-shared/ItemList";
 import { useStatutoryGroups, useStatutoryFormProgress, useStructuralEditingAllowed } from "~/hooks/useStatutoryGroups";
 import { useCompletedRevalidation } from "~/hooks/useCompletedRevalidation";
+import { usePublishCompletedStatus } from "~/hooks/usePublishCompletedStatus";
 import { AddGroupInstanceHost } from "~/components/statutory/AddGroupInstanceHost";
 import { RevisionBanner } from "~/components/statutory/RevisionBanner";
 import { ItemEditor } from "~/components/editor/ItemEditor";
@@ -148,7 +149,7 @@ export default function InspectionEditPage() {
  // #106 — publishing is the tier-1 surface: it mints a report version, signs
  // it and notifies the client, and a double click would do all three twice.
  const { fetcher: publishFetcher, submit: submitPublish, busy: publishBusy } =
-  useGuardedSubmit<{ ok: boolean; intent?: string; error?: string; isnSync?: import("~/components/editor/PublishModal").IsnSync | null }>();
+  useGuardedSubmit<{ ok: boolean; intent?: string; error?: string; completed?: boolean; isnSync?: import("~/components/editor/PublishModal").IsnSync | null }>();
  const [publishError, setPublishError] = useState<string | null>(null);
  const isn = useIsnSync(); // the receipt's ISN line
  // Order-lifecycle "Finish fieldwork" — its own fetcher so marking the on-site
@@ -902,6 +903,9 @@ export default function InspectionEditPage() {
  }
  }, [publishFetcher.state, publishFetcher.data, state.setShowPublishModal, revalidator]);
 
+ usePublishCompletedStatus(publishFetcher.state, publishFetcher.data,
+  () => state.setInspection((prev) => ({ ...prev, status: INSPECTION_STATUS.COMPLETED })));
+
  /* Finish-fieldwork result — the editor's inspection copy is frozen at mount
   * (see useInspectionState), so revalidation alone leaves the header badge and
   * the toolbar button stale. Patch status locally the same way structural edits
@@ -1535,11 +1539,8 @@ export default function InspectionEditPage() {
  // Keep the modal open: the publish-result effect closes it on success
  // and shows the real server reason inline on failure. `markComplete`
  // also closes the order axis first (advisory — never blocks publish);
- // patch status locally so the badge reflects it without a reload.
+ // the badge follows the answer's `completed` flag (usePublishCompletedStatus).
  setPublishError(null);
- if (markComplete) {
- state.setInspection((prev) => ({ ...prev, status: INSPECTION_STATUS.COMPLETED }));
- }
  // The auto-sign choice rides ALONG WITH the publish, never beside it.
  // It used to be a separate fetcher fired by the checkbox, racing this
  // request: the publish handler re-reads the inspection row to decide

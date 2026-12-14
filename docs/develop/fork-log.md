@@ -20,6 +20,24 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Small takes, and the rest of the Dec 3 list — 2026-12-14
+
+Hand-ported, because upstream's versions live in `packages/field-ui`:
+- `00bed5df`, the report photo part only: a photo that fails to load is requested once more before its tile collapses. Its booking, banner and dashboard parts are not taken.
+- `4f947cee`: one default for agent repair-list access (`read`), shared by the schema, the editor hook and enforcement. Stored choices are not changed.
+- `fe9a4285`: the template editor's comment library honours its Auto/All switch.
+- `e84a01c5`, the #49 part, **done differently**: upstream puts the header back to its old status whenever a publish is refused. Here the action completes the inspection first and then publishes, so a refused publish can still have completed it. The action now answers `completed`, and the header follows that.
+
+The Dec 3 list, checked against this fork's code: item 5 (`5dfc3cac`, `0966a08a`) was already fixed here by `85669e05`; `9853c123` was already fixed here (NET-02); `d153c336` is covered for iOS by the 16px rule in `app/styles/tailwind.css`. Items 3 and 4, `db97ae84` and `4b7ab3e3` still apply. Item 9 also needs `2c86a4dc`, and is parked.
+
+## Upstream sort, Dec 3 to Dec 14 — 2026-12-14
+
+130 non-merge commits after `b829d5a8`, through `1afd1e75`, sorted by subject, the files each touches and a read of the fork's code for the takes. None applies clean.
+- **Take:** `33b3cfc2` and `f208104a` (calendar loads the month being viewed), `0ee25fb0` (a refused reschedule says so; not its Undo), `a67d7ef6` (New Inspection says when its lists failed to load), and the two ported above.
+- **Held, the owner's call:** `c3e21c73` (New Inspection without a service); the North Carolina summary page (`665e628c` to `48f0d29a`, 17 commits, migration); deposits at booking (`1a7628e4` and 9 fixes); publish and hub screens `d3b17206`, `9970c591`, `71f475b5`, `242e4205`; rating and summary behaviour `2fc00bd3`, `1082270f`, `6cd8962b`, `eef6cb98`; `5e9f8f96` (drops template columns).
+- **Never take:** the migration squash `2ca15b26`.
+- **Skipped:** upstream's CI, releases, dependency bumps the fork already has, self-host deploy workflow, and the rebuilt `field-ui` phone screens (#488 to #494).
+
 ## Editing while waiting for the first sync — 2026-12-14 (#143)
 
 Upstream still returns zero for a batch rating while the document loads. This fork queues a rating for each selected item in its original unit, and Clone last works the same way. The editor also shows every queued write immediately and restores it on reload: `echoQueuedWrite` runs the write on a throwaway document holding only that finding, so what shows is what the replay saves. This keeps a field from resetting between keystrokes and a reopened defect from overwriting a chosen severity with the template default. `loadResultsProjection` also keys photos still uploading by `pendingId`, since their empty `key` merged them into one.
