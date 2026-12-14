@@ -34,6 +34,9 @@ vi.mock("~/lib/collab/defect-photo-binding", () => ({
  * off, and add a photo somewhere else entirely in between. These cover that gap.
  */
 
+/** `useFindings` runs a write at once when the doc is ready; a test can hold it instead. */
+const runNow = (run: () => void) => run();
+const whenReady = vi.fn(runNow);
 const submit = vi.fn();
 const drain = vi.fn();
 const uploadFetcher = { state: "idle", data: undefined, submit };
@@ -63,7 +66,7 @@ function setup(collabDoc: unknown = null, state = makeState(), isMobile = false)
     const view = renderHook(() =>
         useEditorPhotoUpload({
             state: state as never,
-            findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn() } as never,
+            findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn(), whenReady } as never,
             uploadFetcher: fetcher as never,
             collabDoc: collabDoc as never,
             activeUnitId: null,
@@ -116,6 +119,7 @@ function lastTarget() {
 }
 
 beforeEach(() => {
+    whenReady.mockImplementation(runNow);
     submit.mockClear();
     drain.mockClear();
     enqueueMedia.mockClear();
@@ -293,6 +297,19 @@ describe("useEditorPhotoUpload — every item photo rides the queue", () => {
         expect(submit).not.toHaveBeenCalled();
     });
 
+    // The blob is stored at once; only the doc entry and the upload wait, in that order.
+    it("holds the doc entry and the drain until the doc is ready", async () => {
+        const held: Array<() => void> = [];
+        whenReady.mockImplementation((run) => void held.push(run));
+        const { result } = setup(doc);
+        await shootAFrame(result.current.handleCameraFrame);
+        expect(enqueueMedia).toHaveBeenCalledTimes(1);
+        expect(appendPendingPhoto).not.toHaveBeenCalled();
+        expect(drain).not.toHaveBeenCalled();
+        held.forEach((run) => run());
+        expect(appendPendingPhoto.mock.invocationCallOrder[0]).toBeLessThan(drain.mock.invocationCallOrder[0] ?? 0);
+    });
+
     it("queues every frame of a capture session, back to back", async () => {
         const { result } = setup(doc);
         await shootAFrame(result.current.handleCameraFrame);
@@ -308,7 +325,7 @@ describe("useEditorPhotoUpload — every item photo rides the queue", () => {
         const { result } = renderHook(() =>
             useEditorPhotoUpload({
                 state: makeState() as never,
-                findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn() } as never,
+                findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn(), whenReady } as never,
                 uploadFetcher: busy as never,
                 collabDoc: doc,
                 activeUnitId: null,

@@ -23,6 +23,7 @@ import { useUnsavedChanges, unsavedChangesAtRisk } from "~/hooks/useUnsavedChang
 import { usePresence } from "~/hooks/usePresence";
 import { ThemeSegmentControl } from "~/components/sidebar/ThemeSegmentControl";
 import { useResultsDoc } from "~/lib/collab/use-results-doc";
+import { isResultsDocReady } from "~/lib/collab/results-doc-ready";
 import { useMediaDrain } from "~/hooks/useMediaDrain";
 import { haptic, HAPTIC_TAP } from "~/lib/haptics";
 import { bindResultMap } from "~/lib/collab/results-binding";
@@ -314,7 +315,7 @@ export default function InspectionEditPage() {
  notesFetcher,
     // #181 — every write routes through the Y.Doc. The doc is briefly null on
     // the SSR / first-paint window before the connection initialises.
-    collab: collab?.doc ? { doc: collab.doc } : undefined,
+    collab: collab?.doc ? { doc: collab.doc, ready: isResultsDocReady(collab) } : undefined,
     // Phase U (Batch C1) — scope every read/write to the active unit (null = _default).
     activeUnitId,
  });
@@ -949,7 +950,8 @@ export default function InspectionEditPage() {
  // place. `cloneDefault` below is left ungated on purpose: a clone is
  // user-initiated and its result is visible immediately, so a
  // wrong-scope clone announces itself in a way a stolen keystroke does not.
- mode: prefsLoaded ? inspectionPrefs.autoAdvance : 'off',
+ // A queued rating (`!findings.ready`) is not on screen yet, so stay put too.
+ mode: prefsLoaded && findings.ready ? inspectionPrefs.autoAdvance : 'off',
  });
  if (decision.focusNotes) {
  const ta = document.getElementById('notes-textarea') as HTMLTextAreaElement | null;

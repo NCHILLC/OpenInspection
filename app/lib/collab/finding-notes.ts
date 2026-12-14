@@ -42,6 +42,36 @@ if (typeof window !== 'undefined') {
     });
 }
 
+/**
+ * Show a note in `results` without writing the doc.
+ *
+ * Phase U (Batch C1): the bare `itemId` slot holds only ONE unit's entry, so
+ * we only mirror the echo there in the common scope (`unit == null`) — the
+ * legacy dual-key read pattern. Under a real unit the composite key IS what
+ * the read resolvers consult, so writing the shared bare slot would leak this
+ * unit's optimistic notes into another unit that lacks a composite entry.
+ */
+export function echoNotes(
+    setResults: (fn: (prev: ResultMap) => ResultMap) => void,
+    unit: string | null,
+    sectionId: string,
+    itemId: string,
+    notes: string,
+): void {
+    const key = findingKey(unit, sectionId, itemId);
+    setResults((prev) => {
+        const bare = unit == null ? ((prev[itemId] as Record<string, unknown>) || {}) : {};
+        const merged = {
+            ...((prev[key] as Record<string, unknown>) || {}),
+            ...bare,
+            notes,
+        };
+        return unit == null
+            ? { ...prev, [key]: merged, [itemId]: merged }
+            : { ...prev, [key]: merged };
+    });
+}
+
 export function buildNotesWrites(
     doc: Y.Doc,
     setResults: (fn: (prev: ResultMap) => ResultMap) => void,
@@ -51,24 +81,8 @@ export function buildNotesWrites(
     // `doc.guid` keeps two open docs from sharing a slot for the same finding key.
     const idOf = (sectionId: string, itemId: string): string => `${doc.guid}|${findingKey(unit, sectionId, itemId)}`;
 
-    // Phase U (Batch C1): the bare `itemId` slot holds only ONE unit's entry, so
-    // we only mirror the echo there in the common scope (`unit == null`) — the
-    // legacy dual-key read pattern. Under a real unit the composite key IS what
-    // the read resolvers consult, so writing the shared bare slot would leak this
-    // unit's optimistic notes into another unit that lacks a composite entry.
     const setNotes = (sectionId: string, itemId: string, notes: string): void => {
-        const key = findingKey(unit, sectionId, itemId);
-        setResults((prev) => {
-            const bare = unit == null ? ((prev[itemId] as Record<string, unknown>) || {}) : {};
-            const merged = {
-                ...((prev[key] as Record<string, unknown>) || {}),
-                ...bare,
-                notes,
-            };
-            return unit == null
-                ? { ...prev, [key]: merged, [itemId]: merged }
-                : { ...prev, [key]: merged };
-        });
+        echoNotes(setResults, unit, sectionId, itemId, notes);
         const id = idOf(sectionId, itemId);
         clearTimeout(pending.get(id)?.timer);
         pending.set(id, {

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ResultMap } from "./useInspection";
 import {
   findingKey,
@@ -6,6 +6,7 @@ import {
   type AttachedRepairItem,
 } from "./findings/shared";
 import { buildCollabFindingsApi, type CollabFindingsApi } from "~/lib/collab/collab-findings-api";
+import { echoNotes } from "~/lib/collab/finding-notes";
 import type { useFetcher } from "react-router";
 
 // Re-exported so existing imports (`~/hooks/useFindings`) keep resolving. The
@@ -16,16 +17,23 @@ export {
 };
 
 /**
+ * How long queued writes wait for the doc to become ready. With no signal on a
+ * phone that never opened this inspection, nothing else would ever put them in
+ * the local doc.
+ * shortcut: those writes can still lose to the server's structure when the phone
+ * reconnects; seed both sides identically if first opens with no signal matter.
+ */
+export const READY_TIMEOUT_MS = 10_000;
+
+/**
  * The inspection findings state hook: ratings, canned comments, photos, custom
  * defects, and repair items.
  *
  * #181 (Phase 5) — collaboration is unconditional. Every write routes through
  * the live Y.Doc via {@link buildCollabFindingsApi}; the legacy per-field CAS /
- * offline-queue write path was retired. The editor always supplies `collab.doc`
- * once the doc connects (a client-only effect), so this hook only has to bridge
- * the brief SSR / first-paint window before the connection initialises — during
- * which it returns a read-only / local-optimistic API (no persistence), because
- * the editor cannot accept user input before its first paint anyway.
+ * offline-queue write path was retired. Until the doc is ready (see
+ * `isResultsDocReady`) writes queue here in order and the indicator reads
+ * "Saving"; they run as soon as it is.
  */
 export function useFindings(
   results: ResultMap,
@@ -55,54 +63,97 @@ export function useFindings(
     [results, sectionIdForItem, activeUnitId],
   );
 
-  // #181 — collab is the only write path. Once the doc is live, return the pure
-  // collab write API (every write goes to the doc via the binding).
-  if (options.collab?.doc) {
-    return buildCollabFindingsApi(options.collab.doc, {
-      getResult,
-      sectionIdForItem,
-      setResults,
-      setDirty,
-      setSaveStatus,
-      activeUnitId,
-    });
-  }
+  const doc = options.collab?.doc ?? null;
+  const docReady = options.collab?.ready ?? false;
+  const [timedOutDoc, setTimedOutDoc] = useState<typeof doc>(null);
+  useEffect(() => {
+    if (!doc || docReady) return;
+    const timer = setTimeout(() => setTimedOutDoc(doc), READY_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [doc, docReady]);
 
-  // Pre-connect window (SSR / first paint, before the doc connects). The editor
-  // renders but cannot yet persist. Reads work; writes are inert no-ops with a
-  // settled save status so the indicator never hangs. This window closes within
-  // a tick of mount when `useResultsDoc` sets the live handle.
-  const noop = () => {};
-  const settled = () => setSaveStatus("saved");
-  const fallback: CollabFindingsApi = {
+  // #181 — collab is the only write path: every write goes to the doc via the binding.
+  const live =
+    doc && (docReady || timedOutDoc === doc)
+      ? buildCollabFindingsApi(doc, {
+          getResult,
+          sectionIdForItem,
+          setResults,
+          setDirty,
+          setSaveStatus,
+          activeUnitId,
+        })
+      : null;
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const queueRef = useRef<Array<(api: CollabFindingsApi) => void>>([]);
+
+  // Reads `liveRef`, not `live`: a caller may hold this across an await (a photo
+  // being stored) during which the doc became ready and the queue was flushed.
+  const write = useCallback(
+    (run: (api: CollabFindingsApi) => void): void => {
+      if (liveRef.current) {
+        run(liveRef.current);
+        return;
+      }
+      queueRef.current.push(run);
+      setSaveStatus("saving");
+    },
+    [setSaveStatus],
+  );
+  /** Run a doc write that does not go through this API (a pending photo) once the doc is ready. */
+  const whenReady = useCallback((run: () => void): void => write(() => run()), [write]);
+
+  const isLive = live !== null;
+  useEffect(() => {
+    if (!isLive || queueRef.current.length === 0) return;
+    for (const run of queueRef.current.splice(0)) write(run);
+    setDirty(true);
+    setSaveStatus("idle");
+  }, [isLive, write, setDirty, setSaveStatus]);
+
+  if (live) return { ...live, ready: true, whenReady };
+
+  const queued = <K extends keyof CollabFindingsApi>(name: K) =>
+    ((...args: unknown[]) =>
+      write((api) => {
+        (api[name] as (...a: unknown[]) => unknown)(...args);
+      })) as CollabFindingsApi[K];
+  const nothingToFlush = () => {};
+  const waiting: CollabFindingsApi = {
     getResult,
-    setRating: noop,
-    setNotes: noop,
-    commitNotes: noop,
-    setItemValue: noop,
-    setItemAttribute: noop,
-    toggleCannedComment: noop,
-    setDefectFields: noop,
-    setCannedChoices: noop,
-    setCannedComment: noop,
-    setCannedFlagged: noop,
-    insertComment: noop,
+    setRating: queued("setRating"),
+    // Typing shows at once; only the doc write waits.
+    setNotes: (sectionId, itemId, notes) => {
+      echoNotes(setResults, activeUnitId, sectionId, itemId, notes);
+      write((api) => api.setNotes(sectionId, itemId, notes));
+    },
+    commitNotes: queued("commitNotes"),
+    setItemValue: queued("setItemValue"),
+    setItemAttribute: queued("setItemAttribute"),
+    toggleCannedComment: queued("toggleCannedComment"),
+    setDefectFields: queued("setDefectFields"),
+    setCannedChoices: queued("setCannedChoices"),
+    setCannedComment: queued("setCannedComment"),
+    setCannedFlagged: queued("setCannedFlagged"),
+    insertComment: queued("insertComment"),
+    // These two answer from current state, so they report "nothing written".
     cloneLast: () => false,
     batchSetRating: () => 0,
-    addPhotoToItem: noop,
-    addPhotoToDefect: noop,
+    addPhotoToItem: queued("addPhotoToItem"),
+    addPhotoToDefect: queued("addPhotoToDefect"),
     getPhotoCount: (itemId: string) => {
       const photos = getResult(itemId).photos as unknown[] | undefined;
       return Array.isArray(photos) ? photos.length : 0;
     },
-    addCustomDefect: noop,
-    toggleCustomDefect: noop,
-    addCustomLimitation: noop,
-    toggleCustomLimitation: noop,
-    attachRepairItem: noop,
-    detachRepairItem: noop,
-    debounceSave: settled,
-    saveNow: settled,
+    addCustomDefect: queued("addCustomDefect"),
+    toggleCustomDefect: queued("toggleCustomDefect"),
+    addCustomLimitation: queued("addCustomLimitation"),
+    toggleCustomLimitation: queued("toggleCustomLimitation"),
+    attachRepairItem: queued("attachRepairItem"),
+    detachRepairItem: queued("detachRepairItem"),
+    debounceSave: nothingToFlush,
+    saveNow: nothingToFlush,
   };
-  return fallback;
+  return { ...waiting, ready: false, whenReady };
 }

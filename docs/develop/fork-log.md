@@ -20,6 +20,18 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Editor writes before the document is ready — 2026-12-13, hand-ported from upstream `6c3592c7`, `2075392e`, `7f2460b4`, `ab33ae99`
+
+A write that reaches the results document before the server's finding structure does seeds a rival structure, and the Yjs merge keeps one of the two whole: measured here, about half of such findings lost their rating, notes and photos. `useFindings` now queues writes until `isResultsDocReady`. Differs from upstream on purpose:
+- Ready also means "restored from an earlier session's local copy", not only "synced", so a phone that opened the inspection before does not wait ten seconds per reload with no signal.
+- Typing echoes without `setNotes`, because this fork's `setNotes` starts an idle timer that writes the document.
+- New photos wait in the same queue (`whenReady`); upstream's fix leaves them out.
+- Not taken: the "Saved on this device" status (`6c3592c7`, `56f2b693`).
+
+The same PR repairs the type check, broken on `main` since the hono 4.13.23 bump (#139): `sendSuccess` states its return type (honojs/hono#5682, open) and the report projection leaves `repairItems` out instead of `undefined`. CI runs no type check, so it stayed green.
+
+Known limit: a phone whose FIRST open of an inspection has no signal still writes after ten seconds and can lose those findings on reconnect.
+
 ## Upstream sort, Nov 7 to Dec 2 — 2026-12-03
 
 Checked upstream through `b829d5a8`: all 206 non-merge commits after `3c577d10` (the end of the previous sort), less 11 release bumps. Sorted by subject, the files each touches, a `git apply --check` against `main` (none of the candidates applies clean; every take is a hand port) and, for the editor items, a read of the fork's code. Hashes are upstream's. Nothing is ported by this entry; each take becomes its own small change.
