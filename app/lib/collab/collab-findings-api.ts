@@ -15,7 +15,7 @@
 
 import { logFieldEvent } from "~/lib/field-log";
 import type * as Y from 'yjs';
-import { cloneByScope } from '../../hooks/findings/shared';
+import { cloneSource } from '../../hooks/findings/shared';
 import type {
     AttachedRepairItem,
     CustomCommentEntry,
@@ -103,7 +103,7 @@ export interface CollabFindingsApi {
         sectionId: string,
         itemId: string,
         cannedId: string,
-        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
+        patch: { category?: string | null; location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
     ) => void;
     setCannedChoices: (
         sectionId: string,
@@ -209,13 +209,8 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         setDirty(true);
     };
 
-    const setDefectFields = (
-        sectionId: string,
-        itemId: string,
-        cannedId: string,
-        patch: { location?: string | null; trade?: string | null; deadline?: string | null; timeframe?: string | null },
-    ): void => {
-        bindingSetDefectFields(doc, sectionId, itemId, cannedId, patch as Record<string, unknown>, unit);
+    const setDefectFields: CollabFindingsApi['setDefectFields'] = (sectionId, itemId, cannedId, patch) => {
+        bindingSetDefectFields(doc, sectionId, itemId, cannedId, patch, unit);
         setDirty(true);
     };
 
@@ -273,17 +268,8 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
         sectionItems: Array<{ id: string }>,
         scope: 'rating' | 'rating_notes',
     ): boolean => {
-        const activeIdx = sectionItems.findIndex((it) => it.id === itemId);
-        let priorResult: Record<string, unknown> | null = null;
-        for (let i = activeIdx - 1; i >= 0; i--) {
-            const r = getResult(sectionItems[i].id, sectionId);
-            if (r && r.rating) {
-                priorResult = r;
-                break;
-            }
-        }
-        if (!priorResult) return false;
-        const projected = cloneByScope(priorResult, scope);
+        const projected = cloneSource(getResult, sectionId, itemId, sectionItems, scope);
+        if (!projected) return false;
         if ('rating' in projected) {
             bindingSetRating(doc, sectionId, itemId, (projected.rating as string | null) ?? null, unit);
         }

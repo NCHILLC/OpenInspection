@@ -152,7 +152,7 @@ export function usePhotoOps(ctx: {
   // Collect every pending id currently present in the live results map. A change
   // to this set (a new offline capture, or one resolving) re-runs the loader.
   const pendingIds = useMemo(() => {
-    return collabDoc ? pendingPhotoIds(collabDoc) : new Set<string>();
+    return collabDoc ? pendingPhotoIds(collabDoc, state.results) : new Set<string>();
     // state.results drives getItemPhotos; depend on it so resolution re-runs.
   }, [collabDoc, state.sections, state.results, getItemPhotos]);
 

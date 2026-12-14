@@ -66,6 +66,22 @@ export function cloneByScope(
     return next;
 }
 
+/** What "Clone last" copies onto `itemId`: the nearest earlier rated item in the section, or null. */
+export function cloneSource(
+    getResult: (itemId: string, sectionId?: string) => Record<string, unknown>,
+    sectionId: string,
+    itemId: string,
+    sectionItems: Array<{ id: string }>,
+    scope: 'rating' | 'rating_notes',
+): Record<string, unknown> | null {
+    const activeIdx = sectionItems.findIndex((it) => it.id === itemId);
+    for (let i = activeIdx - 1; i >= 0; i--) {
+        const r = getResult(sectionItems[i].id, sectionId);
+        if (r?.rating) return cloneByScope(r, scope);
+    }
+    return null;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Options                                                            */
 /* ------------------------------------------------------------------ */

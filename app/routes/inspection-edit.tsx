@@ -26,7 +26,6 @@ import { useResultsDoc } from "~/lib/collab/use-results-doc";
 import { isResultsDocReady } from "~/lib/collab/results-doc-ready";
 import { useMediaDrain } from "~/hooks/useMediaDrain";
 import { haptic, HAPTIC_TAP } from "~/lib/haptics";
-import { bindResultMap } from "~/lib/collab/results-binding";
 import { VersionHistoryPanel } from "~/components/collab/VersionHistoryPanel";
 import type { ResultsProjection } from "../../server/lib/collab/results-doc.types";
 import { SectionRail } from "~/components/editor-shared/SectionRail";
@@ -294,14 +293,6 @@ export default function InspectionEditPage() {
  // #181 PR-G — build the media drain (uploader + doc swap) over the live doc.
  const { drain: mediaDrain } = useMediaDrain(String(loaderData.inspection.id), collab?.doc ?? null);
  drainRef.current = mediaDrain;
-
- // Once the doc is live, project it into the editor's `results`. First paint
- // uses loaderData.results (initial projection); the DO hydrated from the SAME
- // D1 blob (8.6) so swapping in the doc projection causes no flash.
- useEffect(() => {
-   if (!collab?.doc) return;
-   return bindResultMap(collab.doc, (next) => state.setResults(() => next));
- }, [collab?.doc, state.setResults]);
 
  /* ---------------------------------------------------------------- */
  /* Findings (CRUD) */
@@ -2228,15 +2219,16 @@ export default function InspectionEditPage() {
   onClear={() => state.setBatchSelected({})}
   onSetRating={(levelId) => {
    const sectionId = state.currentSection?.id || "";
-   const selectedIds = Object.keys(state.batchSelected).filter((id) => state.batchSelected[id]);
+   const selectedIds = state.currentSectionItems.filter(item => state.batchSelected[item.id]).map(item => item.id);
    const prior = capturePriorRatings(selectedIds, (id) => {
     const r = state.getResult(id, sectionId);
     return (r?.rating as string | null) ?? null;
    });
-   findings.batchSetRating(sectionId, state.currentSectionItems, state.batchSelected, levelId);
+   const count = findings.batchSetRating(sectionId, state.currentSectionItems, state.batchSelected, levelId);
+   if (!count) return;
    const label = state.ratingLevels.find((l) => l.id === levelId)?.label ?? levelId;
    pushToast({
-    message: m.editor_route_batch_rated({ count: selectedIds.length, s: selectedIds.length === 1 ? '' : 's', label }),
+    message: m.editor_route_batch_rated({ count, s: count === 1 ? '' : 's', label }),
     actionLabel: m.common_undo(),
     durationMs: 6000,
     onAction: () => {

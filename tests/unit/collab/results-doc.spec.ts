@@ -246,6 +246,15 @@ describe('results-doc', () => {
     expect(projectResults(doc)).toEqual(blob);
   });
 
+  it('loadResultsProjection keeps photos that are still uploading apart', () => {
+    const pending = (pendingId: string) => ({ key: '', pendingUpload: true, pendingId });
+    const blob: ResultsProjection = { [FK]: { photos: [{ key: 'a.jpg' }, pending('p1'), pending('p2')] } };
+    const doc = new Y.Doc();
+    loadResultsProjection(doc, blob);
+    loadResultsProjection(doc, blob);
+    expect(projectResults(doc)).toEqual(blob);
+  });
+
   it('loadResultsProjection is idempotent (reload does not duplicate array entries)', () => {
     const blob: ResultsProjection = {
       '_default:s1:i1': {

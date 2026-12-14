@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { logFieldEvent } from "~/lib/field-log";
 import type { ResultMap } from "./useInspection";
 import {
+  cloneSource,
   findingKey,
   type FindingsOptions,
   type AttachedRepairItem,
 } from "./findings/shared";
-import { echoFinding } from "~/lib/collab/finding-notes";
-import { buildQueueableApi, readFindingQueue, saveFindingQueue, type QueueableApi, type QueuedWrite } from "~/lib/collab/finding-queue";
+import { bindResultMap } from "~/lib/collab/results-binding";
+import { buildQueueableApi, echoQueuedWrite, readFindingQueue, saveFindingQueue, type QueueableApi, type QueuedWrite } from "~/lib/collab/finding-queue";
 import type { useFetcher } from "react-router";
 
 // Re-exported so existing imports (`~/hooks/useFindings`) keep resolving. The
@@ -88,6 +89,9 @@ export function useFindings(
       setSaveStatus,
       activeUnitId: unit,
     });
+  // The effects below must not re-run when a render hands over a new lookup.
+  const sectionIdRef = useRef(sectionIdForItem);
+  sectionIdRef.current = sectionIdForItem;
   const apiForRef = useRef(apiFor);
   apiForRef.current = apiFor;
   const live = docReady || timedOutDoc === doc ? apiFor(activeUnitId) : null;
@@ -103,23 +107,26 @@ export function useFindings(
   // Reads `isLiveRef`: a caller may hold this across an await (a photo being
   // stored) during which the doc became ready and the queue was flushed.
   const write = useCallback(
-    (entry: QueuedWrite): void => {
+    (...entries: QueuedWrite[]): void => {
       if (isLiveRef.current) {
-        runWrite(entry);
+        entries.forEach(runWrite);
         return;
       }
       const queue = queueRef.current;
-      const last = queue[queue.length - 1];
-      // A note is queued per keystroke; only the newest text matters.
-      const retyped =
-        entry.name === "commitNotes" && last?.name === "commitNotes" &&
-        last.unit === entry.unit && last.args[0] === entry.args[0] && last.args[1] === entry.args[1];
-      if (retyped) queue.pop();
-      queue.push(entry);
+      for (const entry of entries) {
+        const last = queue[queue.length - 1];
+        // Consecutive keystrokes replace the same scalar in the same unit.
+        if (
+          (entry.name === "commitNotes" || entry.name === "setItemValue") && last?.name === entry.name &&
+          last.unit === entry.unit && last.args[0] === entry.args[0] && last.args[1] === entry.args[1]
+        ) queue.pop();
+        queue.push(entry);
+        echoQueuedWrite(setResults, sectionIdRef.current, entry);
+      }
       saveFindingQueue(inspectionId, queue);
       setSaveStatus("saving");
     },
-    [inspectionId, runWrite, setSaveStatus],
+    [inspectionId, runWrite, setResults, setSaveStatus],
   );
   /** Add a captured photo whose bytes are already in the local upload queue. */
   const addPendingPhoto = useCallback(
@@ -133,6 +140,17 @@ export function useFindings(
     else afterQueueRef.current.push(run);
   }, []);
 
+  // The first server projection can arrive before the ready flag. Keep the
+  // pending choices visible across that render or the defect row can see an
+  // empty severity and write its default over the inspector's choice (#143).
+  useEffect(() => {
+    if (!doc) return;
+    return bindResultMap(doc, (next) => {
+      setResults(() => next);
+      for (const entry of queueRef.current) echoQueuedWrite(setResults, sectionIdRef.current, entry);
+    });
+  }, [doc, setResults]);
+
   // Writes an earlier page load left behind. Before the flush effect below, so a
   // doc that is ready on the first pass still gets them.
   // shortcut: a replayed rating or note wins over a newer edit to the same item from
@@ -140,11 +158,7 @@ export function useFindings(
   useLayoutEffect(() => {
     queueRef.current = readFindingQueue(inspectionId);
     if (queueRef.current.length === 0) return;
-    for (const { unit, name, args } of queueRef.current) {
-      const [sectionId, itemId, value] = args as [string, string, string];
-      if (name === "setRating") echoFinding(setResults, unit, sectionId, itemId, { rating: value });
-      if (name === "commitNotes") echoFinding(setResults, unit, sectionId, itemId, { notes: value });
-    }
+    for (const entry of queueRef.current) echoQueuedWrite(setResults, sectionIdRef.current, entry);
     setSaveStatus("saving");
   }, [inspectionId, setResults, setSaveStatus]);
 
@@ -172,22 +186,16 @@ export function useFindings(
   if (live) return { ...live, addPendingPhoto, ready: true, whenReady };
 
   const queued = <K extends keyof QueueableApi>(name: K) =>
-    ((...args: unknown[]) => write({ unit: activeUnitId, name, args })) as QueueableApi[K];
+    ((...args: Parameters<QueueableApi[K]>) =>
+      write({ unit: activeUnitId, name, args } as QueuedWrite)) as QueueableApi[K];
   const nothingToFlush = () => {};
-  const setNotes: QueueableApi["setNotes"] = (sectionId, itemId, notes) => {
-    echoFinding(setResults, activeUnitId, sectionId, itemId, { notes });
-    // Committed, not `setNotes`: that one only starts an idle timer.
-    write({ unit: activeUnitId, name: "commitNotes", args: [sectionId, itemId, notes] });
-  };
+  // Queue the actual note write. The live setNotes would start an idle timer.
+  const setNotes = queued("commitNotes");
   const waiting: QueueableApi = {
     getResult,
-    // A rating and typing show at once; only the doc write waits.
-    setRating: (sectionId, itemId, rating) => {
-      echoFinding(setResults, activeUnitId, sectionId, itemId, { rating });
-      write({ unit: activeUnitId, name: "setRating", args: [sectionId, itemId, rating] });
-    },
+    setRating: queued("setRating"),
     setNotes,
-    commitNotes: queued("commitNotes"),
+    commitNotes: setNotes,
     setItemValue: queued("setItemValue"),
     setItemAttribute: queued("setItemAttribute"),
     toggleCannedComment: queued("toggleCannedComment"),
@@ -201,9 +209,23 @@ export function useFindings(
       const shown = (getResult(itemId, sectionId).notes as string | undefined) ?? "";
       setNotes(sectionId, itemId, shown ? shown.trimEnd() + (withExtraNewline ? "\n\n" : "\n") + text : text);
     },
-    // These two answer from current state, so they report "nothing written".
-    cloneLast: () => false,
-    batchSetRating: () => 0,
+    // Copied now, from what is on screen: the earlier item can change before the replay.
+    cloneLast: (sectionId, itemId, sectionItems, scope) => {
+      const copied = cloneSource(getResult, sectionId, itemId, sectionItems, scope);
+      if (!copied) return false;
+      waiting.setRating(sectionId, itemId, (copied.rating as string | null) ?? null);
+      if (typeof copied.notes === "string") setNotes(sectionId, itemId, copied.notes);
+      return true;
+    },
+    batchSetRating: (sectionId, items, selected, rating) => {
+      // Snapshot the selected ids now. Later selection changes and Undo must
+      // not change which items receive the original rating.
+      const entries = items.filter(item => selected[item.id]).map<QueuedWrite>(item => ({
+        unit: activeUnitId, name: "setRating", args: [sectionId, item.id, rating],
+      }));
+      if (entries.length) write(...entries);
+      return entries.length;
+    },
     addPhotoToItem: queued("addPhotoToItem"),
     addPhotoToDefect: queued("addPhotoToDefect"),
     addPendingPhoto,

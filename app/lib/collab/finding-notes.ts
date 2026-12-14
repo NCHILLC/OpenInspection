@@ -13,6 +13,7 @@
  */
 import type * as Y from 'yjs';
 import { findingKey } from '../../../server/lib/finding-key';
+import type { ItemEntry } from '../../../server/lib/collab/results-doc.types';
 import type { ResultMap } from './results-binding';
 import { setNotes as bindingSetNotes } from './results-binding';
 
@@ -43,7 +44,8 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Show a note or a rating in `results` without writing the doc.
+ * Show an edit in `results` without writing the doc. A plain patch is merged; a
+ * function returns the whole next entry, so it can also remove a field.
  *
  * Phase U (Batch C1): the bare `itemId` slot holds only ONE unit's entry, so
  * we only mirror the echo there in the common scope (`unit == null`) — the
@@ -56,16 +58,12 @@ export function echoFinding(
     unit: string | null,
     sectionId: string,
     itemId: string,
-    patch: { notes: string } | { rating: string | null },
+    patch: Record<string, unknown> | ((current: ItemEntry) => ItemEntry),
 ): void {
     const key = findingKey(unit, sectionId, itemId);
     setResults((prev) => {
-        const bare = unit == null ? ((prev[itemId] as Record<string, unknown>) || {}) : {};
-        const merged = {
-            ...((prev[key] as Record<string, unknown>) || {}),
-            ...bare,
-            ...patch,
-        };
+        const current = prev[key] ?? (unit == null ? prev[itemId] : undefined) ?? {};
+        const merged = typeof patch === 'function' ? { ...patch(current) } : { ...current, ...patch };
         return unit == null
             ? { ...prev, [key]: merged, [itemId]: merged }
             : { ...prev, [key]: merged };

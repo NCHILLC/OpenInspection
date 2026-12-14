@@ -6,10 +6,12 @@
  * shortcut: one slot per inspection, so two tabs queueing on the same inspection
  * overwrite each other; key it per tab if that is ever a real case.
  */
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
+import { loadResultsProjection, projectResults } from '../../../server/lib/collab/results-doc';
 import { findingKey } from '~/hooks/findings/shared';
 import { buildCollabFindingsApi, type CollabFindingsApi, type CollabFindingsDeps } from './collab-findings-api';
 import { appendPendingPhotoToDefect } from './defect-photo-binding';
+import { echoFinding } from './finding-notes';
 import { appendPendingPhoto } from './results-binding';
 
 /** Everything that can wait in the queue: the findings writes plus a captured photo. */
@@ -36,11 +38,50 @@ export function buildQueueableApi(doc: Y.Doc, deps: CollabFindingsDeps): Queueab
 
 const keyOf = (inspectionId: string): string => `oi:finding-queue:${inspectionId}`;
 
-export interface QueuedWrite {
-    /** The unit that was active when the write was made, not when it runs. */
-    unit: string | null;
-    name: keyof QueueableApi;
-    args: unknown[];
+export type QueuedWrite = {
+    [K in keyof QueueableApi]: { unit: string | null; name: K; args: Parameters<QueueableApi[K]> };
+}[keyof QueueableApi];
+
+/**
+ * Show a queued write in `results` now, without seeding the Y.Doc before its first
+ * sync (#143). The plain fields are patched; every other write runs on a throwaway
+ * doc holding only its finding, so it shows exactly what the replay will save.
+ */
+export function echoQueuedWrite(
+    setResults: CollabFindingsDeps['setResults'],
+    sectionIdForItem: CollabFindingsDeps['sectionIdForItem'],
+    { unit, name, args }: QueuedWrite,
+): void {
+    switch (name) {
+        case 'commitNotes':
+            return echoFinding(setResults, unit, args[0], args[1], { notes: args[2] });
+        case 'setRating':
+            return echoFinding(setResults, unit, args[0], args[1], { rating: args[2] });
+        case 'setItemValue':
+            return echoFinding(setResults, unit, args[0], args[1], { value: args[2] });
+    }
+    // These four take the item first and look its section up themselves.
+    const itemFirst = ['addPhotoToItem', 'addPhotoToDefect', 'attachRepairItem', 'detachRepairItem'].includes(name);
+    const itemId = args[itemFirst ? 0 : 1] as string;
+    const sectionId = itemFirst ? sectionIdForItem(itemId) : (args[0] as string);
+    if (!itemId || !sectionId) return;
+    const key = findingKey(unit, sectionId, itemId);
+    const ignore = () => {};
+    echoFinding(setResults, unit, sectionId, itemId, (current) => {
+        try {
+            const copy = new Y.Doc();
+            loadResultsProjection(copy, { [key]: current });
+            const api = buildQueueableApi(copy, {
+                getResult: () => ({}), sectionIdForItem: () => sectionId, activeUnitId: unit,
+                setResults: ignore, setDirty: ignore, setSaveStatus: ignore,
+            });
+            (api[name] as (...a: unknown[]) => unknown)(...args);
+            return projectResults(copy)[key] ?? current;
+        } catch {
+            // Saved by an older version and no longer runnable: the replay skips it too.
+            return current;
+        }
+    });
 }
 
 export function readFindingQueue(inspectionId: string): QueuedWrite[] {
