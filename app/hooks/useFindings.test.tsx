@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { useLayoutEffect } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
@@ -18,12 +19,12 @@ function seededServer(): Y.Doc {
 }
 const pull = (from: Y.Doc, to: Y.Doc) => Y.applyUpdate(to, Y.encodeStateAsUpdate(from));
 
-function setup(doc: Y.Doc) {
+function setup(doc: Y.Doc, results: ResultMap = {}) {
   const setResults = vi.fn();
   const setSaveStatus = vi.fn();
   const view = renderHook(
     ({ ready }: { ready: boolean }) =>
-      useFindings({}, setResults, {} as never, {
+      useFindings(results, setResults, {} as never, {
         sectionIdForItem: () => "s1",
         setDirty: () => {},
         setSaveStatus,
@@ -102,6 +103,40 @@ describe("useFindings before the doc is ready", () => {
     expect(readResultMap(doc)[KEY]).toMatchObject({ rating: "Defect", notes: "Crack", photos: [{ pendingId: "pending-1" }] });
     expect(JSON.stringify(readResultMap(doc)[KEY]?.tabs)).toContain("pending-2");
     expect(readFindingQueue("insp-1")).toEqual([]);
+  });
+
+  it("replays before a newer edit can reach the doc", () => {
+    const doc = new Y.Doc();
+    const { result, rerender } = renderHook(
+      ({ ready }: { ready: boolean }) => {
+        const findings = useFindings({}, () => {}, {} as never, {
+          sectionIdForItem: () => "s1",
+          setDirty: () => {},
+          setSaveStatus: () => {},
+          inspectionId: "insp-1",
+          collab: { doc, ready },
+        });
+        // The earliest anything outside the hook can use the live API.
+        useLayoutEffect(() => {
+          if (ready) findings.setRating("s1", "i1", "Newer");
+        }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+        return findings;
+      },
+      { initialProps: { ready: false } },
+    );
+    act(() => result.current.setRating("s1", "i1", "Older"));
+    rerender({ ready: true });
+    expect(readResultMap(doc)[KEY]?.rating).toBe("Newer");
+  });
+
+  it("shows an inserted comment at once, joined to the text already there", () => {
+    const doc = new Y.Doc();
+    const { result, rerender, setResults } = setup(doc, { [KEY]: { notes: "Typed " } } as never);
+    act(() => result.current.insertComment("s1", "i1", "Picked"));
+    const echo = setResults.mock.calls[0]![0] as (prev: ResultMap) => ResultMap;
+    expect(echo({})[KEY]?.notes).toBe("Typed\nPicked");
+    rerender({ ready: true });
+    expect(readResultMap(doc)[KEY]?.notes).toBe("Typed\nPicked");
   });
 
   it("skips a saved write it cannot run and keeps the rest", () => {

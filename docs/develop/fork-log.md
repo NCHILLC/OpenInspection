@@ -33,7 +33,7 @@ A write that reaches the results document before the server's finding structure 
 
 The same PR repairs the type check, broken on `main` since the hono 4.13.23 bump (#139): `sendSuccess` states its return type (honojs/hono#5682, open) and the report projection leaves `repairItems` out instead of `undefined`. CI runs no type check, so it stayed green.
 
-Known limit: a phone whose FIRST open of an inspection has no signal still writes after ten seconds and can lose those findings on reconnect.
+Known limits: a phone whose FIRST open of an inspection has no signal still writes after ten seconds and can lose those findings on reconnect; and a rating or note replayed after a reload wins over a newer edit to the same item from another device.
 
 ## Upstream sort, Nov 7 to Dec 2 — 2026-12-03
 

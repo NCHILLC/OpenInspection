@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { logFieldEvent } from "~/lib/field-log";
 import type { ResultMap } from "./useInspection";
 import {
@@ -92,8 +92,7 @@ export function useFindings(
   apiForRef.current = apiFor;
   const live = docReady || timedOutDoc === doc ? apiFor(activeUnitId) : null;
   const isLive = live !== null;
-  const isLiveRef = useRef(isLive);
-  isLiveRef.current = isLive;
+  const isLiveRef = useRef(false);
   const queueRef = useRef<QueuedWrite[]>([]);
   const afterQueueRef = useRef<Array<() => void>>([]);
 
@@ -136,7 +135,9 @@ export function useFindings(
 
   // Writes an earlier page load left behind. Before the flush effect below, so a
   // doc that is ready on the first pass still gets them.
-  useEffect(() => {
+  // shortcut: a replayed rating or note wins over a newer edit to the same item from
+  // another device; save the value it replaced if two devices ever share an inspection.
+  useLayoutEffect(() => {
     queueRef.current = readFindingQueue(inspectionId);
     if (queueRef.current.length === 0) return;
     for (const { unit, name, args } of queueRef.current) {
@@ -147,7 +148,10 @@ export function useFindings(
     setSaveStatus("saving");
   }, [inspectionId, setResults, setSaveStatus]);
 
-  useEffect(() => {
+  // A layout effect: the replay must finish before the next tap or keystroke can
+  // reach the live API, or the older queued value would land on top of it.
+  useLayoutEffect(() => {
+    isLiveRef.current = isLive;
     if (!isLive) return;
     if (queueRef.current.length > 0) {
       for (const entry of queueRef.current.splice(0)) {
@@ -170,6 +174,11 @@ export function useFindings(
   const queued = <K extends keyof QueueableApi>(name: K) =>
     ((...args: unknown[]) => write({ unit: activeUnitId, name, args })) as QueueableApi[K];
   const nothingToFlush = () => {};
+  const setNotes: QueueableApi["setNotes"] = (sectionId, itemId, notes) => {
+    echoFinding(setResults, activeUnitId, sectionId, itemId, { notes });
+    // Committed, not `setNotes`: that one only starts an idle timer.
+    write({ unit: activeUnitId, name: "commitNotes", args: [sectionId, itemId, notes] });
+  };
   const waiting: QueueableApi = {
     getResult,
     // A rating and typing show at once; only the doc write waits.
@@ -177,11 +186,7 @@ export function useFindings(
       echoFinding(setResults, activeUnitId, sectionId, itemId, { rating });
       write({ unit: activeUnitId, name: "setRating", args: [sectionId, itemId, rating] });
     },
-    setNotes: (sectionId, itemId, notes) => {
-      echoFinding(setResults, activeUnitId, sectionId, itemId, { notes });
-      // Committed, not `setNotes`: that one only starts an idle timer.
-      write({ unit: activeUnitId, name: "commitNotes", args: [sectionId, itemId, notes] });
-    },
+    setNotes,
     commitNotes: queued("commitNotes"),
     setItemValue: queued("setItemValue"),
     setItemAttribute: queued("setItemAttribute"),
@@ -190,7 +195,12 @@ export function useFindings(
     setCannedChoices: queued("setCannedChoices"),
     setCannedComment: queued("setCannedComment"),
     setCannedFlagged: queued("setCannedFlagged"),
-    insertComment: queued("insertComment"),
+    // Joined to the shown text: a blur commits the whole field, so a comment that is
+    // queued but not shown would be overwritten. Same join as `appendNote`.
+    insertComment: (sectionId, itemId, text, withExtraNewline) => {
+      const shown = (getResult(itemId, sectionId).notes as string | undefined) ?? "";
+      setNotes(sectionId, itemId, shown ? shown.trimEnd() + (withExtraNewline ? "\n\n" : "\n") + text : text);
+    },
     // These two answer from current state, so they report "nothing written".
     cloneLast: () => false,
     batchSetRating: () => 0,
