@@ -6,6 +6,7 @@ import { isResultsDocReady } from "~/lib/collab/results-doc-ready";
 import { readResultMap, type ResultMap } from "~/lib/collab/results-binding";
 import { seedResultsDoc } from "../../server/lib/collab/results-doc";
 import { findingKey } from "./findings/shared";
+import { readFindingQueue, saveFindingQueue } from "~/lib/collab/finding-queue";
 import { READY_TIMEOUT_MS, useFindings } from "./useFindings";
 
 const KEY = findingKey(null, "s1", "i1");
@@ -36,6 +37,7 @@ function setup(doc: Y.Doc) {
 
 afterEach(() => {
   vi.useRealTimers();
+  localStorage.clear();
 });
 
 describe("useFindings before the doc is ready", () => {
@@ -60,15 +62,56 @@ describe("useFindings before the doc is ready", () => {
     expect(setSaveStatus).toHaveBeenLastCalledWith("idle");
   });
 
-  it("shows typing at once but does not let the note's idle timer write the doc", () => {
+  it("shows typing and ratings at once but leaves the doc alone", () => {
     vi.useFakeTimers();
     const doc = new Y.Doc();
     const { result, setResults } = setup(doc);
     act(() => result.current.setNotes("s1", "i1", "Crack"));
     const echo = setResults.mock.calls[0]![0] as (prev: ResultMap) => ResultMap;
     expect(echo({})[KEY]?.notes).toBe("Crack");
+    act(() => result.current.setRating("s1", "i1", "Defect"));
+    const rated = setResults.mock.calls[1]![0] as (prev: ResultMap) => ResultMap;
+    expect(rated({ [KEY]: { notes: "Crack" } } as never)[KEY]).toMatchObject({ rating: "Defect", notes: "Crack" });
     act(() => void vi.advanceTimersByTime(READY_TIMEOUT_MS - 1));
     expect(readResultMap(doc)[KEY]).toBeUndefined();
+  });
+
+  it("replays the queue after a reload, shows it at once, and clears the saved copy", () => {
+    const first = setup(new Y.Doc());
+    act(() => {
+      first.result.current.setRating("s1", "i1", "Defect");
+      first.result.current.setNotes("s1", "i1", "Cra");
+      first.result.current.setNotes("s1", "i1", "Crack");
+      first.result.current.addPendingPhoto("s1", "i1", null, "pending-1");
+      first.result.current.toggleCannedComment("s1", "i1", "defects", "d1", true);
+      first.result.current.addPendingPhoto("s1", "i1", { kind: "canned", id: "d1" }, "pending-2");
+    });
+    expect(readFindingQueue("insp-1").map((w) => w.name)).toEqual([
+      "setRating", "commitNotes", "addPendingPhoto", "toggleCannedComment", "addPendingPhoto",
+    ]);
+    first.unmount();
+
+    const doc = new Y.Doc();
+    const { rerender, setResults, setSaveStatus } = setup(doc);
+    const shown = setResults.mock.calls.reduce<ResultMap>((prev, [fn]) => (fn as (p: ResultMap) => ResultMap)(prev), {});
+    expect(shown[KEY]).toMatchObject({ rating: "Defect", notes: "Crack" });
+    expect(setSaveStatus).toHaveBeenLastCalledWith("saving");
+
+    pull(seededServer(), doc);
+    rerender({ ready: true });
+    expect(readResultMap(doc)[KEY]).toMatchObject({ rating: "Defect", notes: "Crack", photos: [{ pendingId: "pending-1" }] });
+    expect(JSON.stringify(readResultMap(doc)[KEY]?.tabs)).toContain("pending-2");
+    expect(readFindingQueue("insp-1")).toEqual([]);
+  });
+
+  it("skips a saved write it cannot run and keeps the rest", () => {
+    saveFindingQueue("insp-1", [
+      { unit: null, name: "retiredWrite" as never, args: [] },
+      { unit: "u1", name: "setRating", args: ["s1", "i1", "Defect"] },
+    ]);
+    const doc = new Y.Doc();
+    setup(doc).rerender({ ready: true });
+    expect(readResultMap(doc)[findingKey("u1", "s1", "i1")]?.rating).toBe("Defect");
   });
 
   it("runs a write started before the doc was ready and finished after", () => {

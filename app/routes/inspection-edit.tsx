@@ -950,7 +950,7 @@ export default function InspectionEditPage() {
  // place. `cloneDefault` below is left ungated on purpose: a clone is
  // user-initiated and its result is visible immediately, so a
  // wrong-scope clone announces itself in a way a stolen keystroke does not.
- // A queued rating (`!findings.ready`) is not on screen yet, so stay put too.
+ // A queued rating (`!findings.ready`) is not in the doc yet, so stay put too.
  mode: prefsLoaded && findings.ready ? inspectionPrefs.autoAdvance : 'off',
  });
  if (decision.focusNotes) {

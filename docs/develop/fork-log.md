@@ -24,8 +24,11 @@ does not need a line.
 
 A write that reaches the results document before the server's finding structure does seeds a rival structure, and the Yjs merge keeps one of the two whole: measured here, about half of such findings lost their rating, notes and photos. `useFindings` now queues writes until `isResultsDocReady`. Differs from upstream on purpose:
 - Ready also means "restored from an earlier session's local copy", not only "synced", so a phone that opened the inspection before does not wait ten seconds per reload with no signal.
-- Typing echoes without `setNotes`, because this fork's `setNotes` starts an idle timer that writes the document.
-- New photos wait in the same queue (`whenReady`); upstream's fix leaves them out.
+- Typing echoes without `setNotes`, because this fork's `setNotes` starts an idle timer that writes the document. A rating echoes too.
+- The queue is kept in localStorage as each write is made (`finding-queue.ts`) and replayed on the next open, so a reload before the document is ready does not lose it. Upstream's queue is memory only.
+- Each queued write keeps the unit it was made in.
+- New photos wait in the same queue (`addPendingPhoto`); upstream's fix leaves them out.
+- The field log records the collaboration socket's first drop, its sync, and the ten-second timeout.
 - Not taken: the "Saved on this device" status (`6c3592c7`, `56f2b693`).
 
 The same PR repairs the type check, broken on `main` since the hono 4.13.23 bump (#139): `sendSuccess` states its return type (honojs/hono#5682, open) and the report projection leaves `repairItems` out instead of `undefined`. CI runs no type check, so it stayed green.

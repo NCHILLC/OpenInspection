@@ -15,6 +15,7 @@
  *  - The `destroy()` function is idempotent; double-calling is safe.
  */
 
+import { logFieldEvent } from '~/lib/field-log';
 import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as syncProtocol from 'y-protocols/sync';
@@ -388,11 +389,10 @@ export function connectResultsDoc(
         });
 
         ws.addEventListener('close', () => {
-            // Auto-reconnect: a dropped socket (network loss, server restart) is
-            // reopened with exponential backoff. The restore path resyncs on the
-            // SAME open socket, so its close (if any) is guarded by `restoring`.
-            // Destroyed connections never reconnect.
+            // Reopened with backoff; a restore resyncs on the SAME socket, hence its guard.
+            // Only the first drop is logged: every retry would fill the log's buffer.
             if (destroyed || restoring) return;
+            if (reconnectAttempts === 0) logFieldEvent('network', 'collab_closed');
             scheduleReconnect();
         });
 

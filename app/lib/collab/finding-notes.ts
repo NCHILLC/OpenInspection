@@ -43,7 +43,7 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Show a note in `results` without writing the doc.
+ * Show a note or a rating in `results` without writing the doc.
  *
  * Phase U (Batch C1): the bare `itemId` slot holds only ONE unit's entry, so
  * we only mirror the echo there in the common scope (`unit == null`) — the
@@ -51,12 +51,12 @@ if (typeof window !== 'undefined') {
  * the read resolvers consult, so writing the shared bare slot would leak this
  * unit's optimistic notes into another unit that lacks a composite entry.
  */
-export function echoNotes(
+export function echoFinding(
     setResults: (fn: (prev: ResultMap) => ResultMap) => void,
     unit: string | null,
     sectionId: string,
     itemId: string,
-    notes: string,
+    patch: { notes: string } | { rating: string | null },
 ): void {
     const key = findingKey(unit, sectionId, itemId);
     setResults((prev) => {
@@ -64,7 +64,7 @@ export function echoNotes(
         const merged = {
             ...((prev[key] as Record<string, unknown>) || {}),
             ...bare,
-            notes,
+            ...patch,
         };
         return unit == null
             ? { ...prev, [key]: merged, [itemId]: merged }
@@ -82,7 +82,7 @@ export function buildNotesWrites(
     const idOf = (sectionId: string, itemId: string): string => `${doc.guid}|${findingKey(unit, sectionId, itemId)}`;
 
     const setNotes = (sectionId: string, itemId: string, notes: string): void => {
-        echoNotes(setResults, unit, sectionId, itemId, notes);
+        echoFinding(setResults, unit, sectionId, itemId, { notes });
         const id = idOf(sectionId, itemId);
         clearTimeout(pending.get(id)?.timer);
         pending.set(id, {

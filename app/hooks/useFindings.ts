@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { logFieldEvent } from "~/lib/field-log";
 import type { ResultMap } from "./useInspection";
 import {
   findingKey,
   type FindingsOptions,
   type AttachedRepairItem,
 } from "./findings/shared";
-import { buildCollabFindingsApi, type CollabFindingsApi } from "~/lib/collab/collab-findings-api";
-import { echoNotes } from "~/lib/collab/finding-notes";
+import { echoFinding } from "~/lib/collab/finding-notes";
+import { buildQueueableApi, readFindingQueue, saveFindingQueue, type QueueableApi, type QueuedWrite } from "~/lib/collab/finding-queue";
 import type { useFetcher } from "react-router";
 
 // Re-exported so existing imports (`~/hooks/useFindings`) keep resolving. The
@@ -30,10 +31,11 @@ export const READY_TIMEOUT_MS = 10_000;
  * defects, and repair items.
  *
  * #181 (Phase 5) — collaboration is unconditional. Every write routes through
- * the live Y.Doc via {@link buildCollabFindingsApi}; the legacy per-field CAS /
+ * the live Y.Doc via {@link buildQueueableApi}; the legacy per-field CAS /
  * offline-queue write path was retired. Until the doc is ready (see
  * `isResultsDocReady`) writes queue here in order and the indicator reads
- * "Saving"; they run as soon as it is.
+ * "Saving"; they run as soon as it is. The queue is also kept on the device
+ * (`finding-queue`), so a reload before then replays it.
  */
 export function useFindings(
   results: ResultMap,
@@ -41,7 +43,7 @@ export function useFindings(
   _fetcher: ReturnType<typeof useFetcher>,
   options: FindingsOptions,
 ) {
-  const { sectionIdForItem, setDirty, setSaveStatus } = options;
+  const { sectionIdForItem, setDirty, setSaveStatus, inspectionId } = options;
   // Phase U (Batch C1) — active per-unit scope (null = `_default` common scope).
   const activeUnitId = options.activeUnitId ?? null;
 
@@ -68,65 +70,117 @@ export function useFindings(
   const [timedOutDoc, setTimedOutDoc] = useState<typeof doc>(null);
   useEffect(() => {
     if (!doc || docReady) return;
-    const timer = setTimeout(() => setTimedOutDoc(doc), READY_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      logFieldEvent("network", "results_doc_timeout");
+      setTimedOutDoc(doc);
+    }, READY_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [doc, docReady]);
 
   // #181 — collab is the only write path: every write goes to the doc via the binding.
-  const live =
-    doc && (docReady || timedOutDoc === doc)
-      ? buildCollabFindingsApi(doc, {
-          getResult,
-          sectionIdForItem,
-          setResults,
-          setDirty,
-          setSaveStatus,
-          activeUnitId,
-        })
-      : null;
-  const liveRef = useRef(live);
-  liveRef.current = live;
-  const queueRef = useRef<Array<(api: CollabFindingsApi) => void>>([]);
+  const apiFor = (unit: string | null): QueueableApi | null =>
+    doc &&
+    buildQueueableApi(doc, {
+      getResult,
+      sectionIdForItem,
+      setResults,
+      setDirty,
+      setSaveStatus,
+      activeUnitId: unit,
+    });
+  const apiForRef = useRef(apiFor);
+  apiForRef.current = apiFor;
+  const live = docReady || timedOutDoc === doc ? apiFor(activeUnitId) : null;
+  const isLive = live !== null;
+  const isLiveRef = useRef(isLive);
+  isLiveRef.current = isLive;
+  const queueRef = useRef<QueuedWrite[]>([]);
+  const afterQueueRef = useRef<Array<() => void>>([]);
 
-  // Reads `liveRef`, not `live`: a caller may hold this across an await (a photo
-  // being stored) during which the doc became ready and the queue was flushed.
+  const runWrite = useCallback(({ unit, name, args }: QueuedWrite): void => {
+    (apiForRef.current(unit)![name] as (...a: unknown[]) => unknown)(...args);
+  }, []);
+
+  // Reads `isLiveRef`: a caller may hold this across an await (a photo being
+  // stored) during which the doc became ready and the queue was flushed.
   const write = useCallback(
-    (run: (api: CollabFindingsApi) => void): void => {
-      if (liveRef.current) {
-        run(liveRef.current);
+    (entry: QueuedWrite): void => {
+      if (isLiveRef.current) {
+        runWrite(entry);
         return;
       }
-      queueRef.current.push(run);
+      const queue = queueRef.current;
+      const last = queue[queue.length - 1];
+      // A note is queued per keystroke; only the newest text matters.
+      const retyped =
+        entry.name === "commitNotes" && last?.name === "commitNotes" &&
+        last.unit === entry.unit && last.args[0] === entry.args[0] && last.args[1] === entry.args[1];
+      if (retyped) queue.pop();
+      queue.push(entry);
+      saveFindingQueue(inspectionId, queue);
       setSaveStatus("saving");
     },
-    [setSaveStatus],
+    [inspectionId, runWrite, setSaveStatus],
   );
-  /** Run a doc write that does not go through this API (a pending photo) once the doc is ready. */
-  const whenReady = useCallback((run: () => void): void => write(() => run()), [write]);
+  /** Add a captured photo whose bytes are already in the local upload queue. */
+  const addPendingPhoto = useCallback(
+    (...args: Parameters<QueueableApi["addPendingPhoto"]>): void =>
+      write({ unit: activeUnitId, name: "addPendingPhoto", args }),
+    [write, activeUnitId],
+  );
+  /** Run something that writes no finding itself (the photo upload) after the queue. */
+  const whenReady = useCallback((run: () => void): void => {
+    if (isLiveRef.current) run();
+    else afterQueueRef.current.push(run);
+  }, []);
 
-  const isLive = live !== null;
+  // Writes an earlier page load left behind. Before the flush effect below, so a
+  // doc that is ready on the first pass still gets them.
   useEffect(() => {
-    if (!isLive || queueRef.current.length === 0) return;
-    for (const run of queueRef.current.splice(0)) write(run);
-    setDirty(true);
-    setSaveStatus("idle");
-  }, [isLive, write, setDirty, setSaveStatus]);
+    queueRef.current = readFindingQueue(inspectionId);
+    if (queueRef.current.length === 0) return;
+    for (const { unit, name, args } of queueRef.current) {
+      const [sectionId, itemId, value] = args as [string, string, string];
+      if (name === "setRating") echoFinding(setResults, unit, sectionId, itemId, { rating: value });
+      if (name === "commitNotes") echoFinding(setResults, unit, sectionId, itemId, { notes: value });
+    }
+    setSaveStatus("saving");
+  }, [inspectionId, setResults, setSaveStatus]);
 
-  if (live) return { ...live, ready: true, whenReady };
+  useEffect(() => {
+    if (!isLive) return;
+    if (queueRef.current.length > 0) {
+      for (const entry of queueRef.current.splice(0)) {
+        try {
+          runWrite(entry);
+        } catch {
+          // A write saved by an older version must not stop the ones after it.
+          logFieldEvent("crash", `queued_write:${entry.name}`);
+        }
+      }
+      saveFindingQueue(inspectionId, []);
+      setDirty(true);
+      setSaveStatus("idle");
+    }
+    for (const run of afterQueueRef.current.splice(0)) run();
+  }, [isLive, inspectionId, runWrite, setDirty, setSaveStatus]);
 
-  const queued = <K extends keyof CollabFindingsApi>(name: K) =>
-    ((...args: unknown[]) =>
-      write((api) => {
-        (api[name] as (...a: unknown[]) => unknown)(...args);
-      })) as CollabFindingsApi[K];
+  if (live) return { ...live, addPendingPhoto, ready: true, whenReady };
+
+  const queued = <K extends keyof QueueableApi>(name: K) =>
+    ((...args: unknown[]) => write({ unit: activeUnitId, name, args })) as QueueableApi[K];
   const nothingToFlush = () => {};
-  const waiting: CollabFindingsApi = {
+  const waiting: QueueableApi = {
     getResult,
-    setRating: queued("setRating"),
-    // Typing shows at once; only the doc write waits.
+    // A rating and typing show at once; only the doc write waits.
+    setRating: (sectionId, itemId, rating) => {
+      echoFinding(setResults, activeUnitId, sectionId, itemId, { rating });
+      write({ unit: activeUnitId, name: "setRating", args: [sectionId, itemId, rating] });
+    },
     setNotes: (sectionId, itemId, notes) => {
-      echoNotes(setResults, activeUnitId, sectionId, itemId, notes);
-      write((api) => api.setNotes(sectionId, itemId, notes));
+      echoFinding(setResults, activeUnitId, sectionId, itemId, { notes });
+      // Committed, not `setNotes`: that one only starts an idle timer.
+      write({ unit: activeUnitId, name: "commitNotes", args: [sectionId, itemId, notes] });
     },
     commitNotes: queued("commitNotes"),
     setItemValue: queued("setItemValue"),
@@ -142,6 +196,7 @@ export function useFindings(
     batchSetRating: () => 0,
     addPhotoToItem: queued("addPhotoToItem"),
     addPhotoToDefect: queued("addPhotoToDefect"),
+    addPendingPhoto,
     getPhotoCount: (itemId: string) => {
       const photos = getResult(itemId).photos as unknown[] | undefined;
       return Array.isArray(photos) ? photos.length : 0;

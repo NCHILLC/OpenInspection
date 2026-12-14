@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { findingKey } from "~/hooks/findings/shared";
 import { pushToast } from "~/hooks/useToast";
-import { appendPendingPhoto } from "~/lib/collab/results-binding";
-import { appendPendingPhotoToDefect } from "~/lib/collab/defect-photo-binding";
 import { enqueueMedia } from "~/lib/collab/media-upload-queue";
 import { preprocessImage } from "~/components/media-studio/preprocessImage";
 import { m } from "~/paraglide/messages";
@@ -111,7 +109,7 @@ export function useEditorPhotoUpload({
     openPhotoStudio,
     defectPhotoOps,
 }: EditorPhotoUploadDeps): EditorPhotoUpload {
-    const { whenReady } = findings;
+    const { whenReady, addPendingPhoto } = findings;
     const pendingPhotoTargetRef = useRef<PendingPhotoTarget>(null);
     const pickerItemIdRef = useRef<string | null>(null);
     // Kept apart from the pending target so the camera's toggle can aim at the
@@ -194,10 +192,7 @@ export function useEditorPhotoUpload({
                         blob: baked,
                         enqueuedAt: Date.now(),
                     });
-                    whenReady(() => {
-                        if (target) appendPendingPhotoToDefect(doc, sid, itemId, target, pendingId, activeUnitId);
-                        else appendPendingPhoto(doc, fk, pendingId);
-                    });
+                    addPendingPhoto(sid, itemId, target, pendingId);
                 }
                 // Online this uploads immediately; offline the drain finds an empty
                 // network and leaves the records queued for the `online` / collab-
@@ -223,7 +218,7 @@ export function useEditorPhotoUpload({
             fetcherQueueRef.current.push(formData);
             pumpFetcherQueue();
         },
-        [state.inspection.id, collabDoc, state.sectionIdForItem, state.currentSection, activeUnitId, drain, pumpFetcherQueue, whenReady],
+        [state.inspection.id, collabDoc, state.sectionIdForItem, state.currentSection, activeUnitId, drain, pumpFetcherQueue, whenReady, addPendingPhoto],
     );
 
     const handlePhotoUpload = useCallback(

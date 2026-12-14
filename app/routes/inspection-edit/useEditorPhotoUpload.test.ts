@@ -14,12 +14,6 @@ const enqueueMedia = vi.fn((_rec: unknown) => Promise.resolve("id"));
 const appendPendingPhoto = vi.fn((..._args: unknown[]) => {});
 const appendPendingPhotoToDefect = vi.fn((..._args: unknown[]) => {});
 vi.mock("~/lib/collab/media-upload-queue", () => ({ enqueueMedia: (r: unknown) => enqueueMedia(r) }));
-vi.mock("~/lib/collab/results-binding", () => ({
-    appendPendingPhoto: (...a: unknown[]) => appendPendingPhoto(...a),
-}));
-vi.mock("~/lib/collab/defect-photo-binding", () => ({
-    appendPendingPhotoToDefect: (...a: unknown[]) => appendPendingPhotoToDefect(...a),
-}));
 
 /**
  * Where a picked photo LANDS.
@@ -37,6 +31,12 @@ vi.mock("~/lib/collab/defect-photo-binding", () => ({
 /** `useFindings` runs a write at once when the doc is ready; a test can hold it instead. */
 const runNow = (run: () => void) => run();
 const whenReady = vi.fn(runNow);
+/** The doc entry of a captured photo: queued like any write, so it runs before a held drain. */
+const addPendingPhoto = (sid: string, itemId: string, target: unknown, pendingId: string) =>
+    whenReady(() => {
+        if (target) appendPendingPhotoToDefect(null, sid, itemId, target, pendingId);
+        else appendPendingPhoto(sid, itemId, pendingId);
+    });
 const submit = vi.fn();
 const drain = vi.fn();
 const uploadFetcher = { state: "idle", data: undefined, submit };
@@ -66,7 +66,7 @@ function setup(collabDoc: unknown = null, state = makeState(), isMobile = false)
     const view = renderHook(() =>
         useEditorPhotoUpload({
             state: state as never,
-            findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn(), whenReady } as never,
+            findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn(), whenReady, addPendingPhoto } as never,
             uploadFetcher: fetcher as never,
             collabDoc: collabDoc as never,
             activeUnitId: null,
@@ -325,7 +325,7 @@ describe("useEditorPhotoUpload — every item photo rides the queue", () => {
         const { result } = renderHook(() =>
             useEditorPhotoUpload({
                 state: makeState() as never,
-                findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn(), whenReady } as never,
+                findings: { addPhotoToItem: vi.fn(), addPhotoToDefect: vi.fn(), whenReady, addPendingPhoto } as never,
                 uploadFetcher: busy as never,
                 collabDoc: doc,
                 activeUnitId: null,

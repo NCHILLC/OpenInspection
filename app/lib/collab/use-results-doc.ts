@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { logFieldEvent } from '~/lib/field-log';
 import { connectResultsDoc } from './results-doc-connection';
 import type { ResultsDocHandle } from './results-doc-connection';
 
@@ -54,6 +55,7 @@ export function useResultsDoc(
                 setHandle({ ...updated });
             },
             onSynced: () => {
+                logFieldEvent('network', 'collab_synced');
                 onSyncedRef.current?.();
             },
         });
