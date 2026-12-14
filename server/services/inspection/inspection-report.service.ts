@@ -400,6 +400,7 @@ export class InspectionReportService extends InspectionSubService {
                     }
                 }
 
+                const repairItems = mapRepairItems(res);
                 return {
                     id: item.id,
                     label: item.label || (item as unknown as Record<string, string>).name || 'Untitled',
@@ -423,7 +424,7 @@ export class InspectionReportService extends InspectionSubService {
                     notes: res.notes ?? null,
                     photos,
                     recommendation: itemRecommendation,
-                    repairItems: mapRepairItems(res),
+                    ...(repairItems ? { repairItems } : {}),
                     // Non-rich item types persist the captured value on
                     // res.value; surface it to the report viewer plus the
                     // unit from item.options so the customer sees "Year

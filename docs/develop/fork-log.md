@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## A ticked defect starts at the template's severity — 2026-12-13
+
+`DefectFieldsRow` stamps a severity on a defect that has none. It stamped the first configured one, which overrode the template's own (a Safety defect published as Maintenance and left the report Summary). It now stamps the template's, matched by id or name, and falls back to the first. Severities already stored are not changed.
+
 ## Upstream sort, Nov 7 to Dec 2 — 2026-12-03
 
 Checked upstream through `b829d5a8`: all 206 non-merge commits after `3c577d10` (the end of the previous sort), less 11 release bumps. Sorted by subject, the files each touches, a `git apply --check` against `main` (none of the candidates applies clean; every take is a hand port) and, for the editor items, a read of the fork's code. Hashes are upstream's. Nothing is ported by this entry; each take becomes its own small change.

@@ -43,9 +43,10 @@ export interface DefectFieldsRowProps {
     onChange: (cannedId: string, patch: Partial<DefectFieldsValue>) => void;
     /** Marks the location input as visually required when the publish gate flagged it. */
     locationRequired?: boolean;
-    /** The tenant's configured severities, in `sort_order`. The FIRST is the
-     *  default applied to a defect that has never been given one. */
+    /** The tenant's configured severities, in `sort_order`. */
     categories?: DefectCategoryOption[];
+    /** The template's own severity for this defect: a `defect_categories` id or name. */
+    templateCategory?: string | null;
     /** `defect_categories.color` by id — the selected tile is filled with it. */
     categoryColor?: Map<string, string>;
 }
@@ -69,17 +70,20 @@ const DATALIST_ID = 'defect-location-suggestions';
  * that is a data change wearing a cleanup's clothes.
  */
 export function DefectFieldsRow({
-    cannedId, value, locationSuggestions, onChange, locationRequired, categories, categoryColor,
+    cannedId, value, locationSuggestions, onChange, locationRequired, categories, templateCategory, categoryColor,
 }: DefectFieldsRowProps) {
     const dedupedSuggestions = useMemo(
         () => Array.from(new Set(locationSuggestions.filter(s => s.length > 0))),
         [locationSuggestions],
     );
 
-    const defaultCategoryId = categories?.[0]?.id;
+    const templateName = templateCategory?.trim().toLowerCase();
+    const defaultCategoryId = (
+        categories?.find(c => c.id === templateCategory || c.name.trim().toLowerCase() === templateName) ?? categories?.[0]
+    )?.id;
 
-    // A defect that has never been given a severity takes the first configured
-    // one. Persisted rather than merely displayed: a severity the inspector can
+    // A defect that has never been given a severity takes the template's, or the
+    // first configured one when the template's is not configured. Persisted rather than merely displayed: a severity the inspector can
     // see on screen but that was never written would publish as the template's
     // category, and the report would disagree with the screen.
     //
