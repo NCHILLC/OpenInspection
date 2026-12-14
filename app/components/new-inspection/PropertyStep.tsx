@@ -1,5 +1,6 @@
 import type { WizardTemplate } from "../NewInspectionWizard";
 import { TemplateCombobox } from "./TemplateCombobox";
+import { LoadFailedRetry } from "./LoadFailedRetry";
 import { AddressAutocomplete } from "../address/AddressAutocomplete";
 import { GoogleMap } from "../address/GoogleMap";
 import type { AddressSelection } from "~/routes/resources/places";
@@ -40,6 +41,9 @@ export function PropertyStep({
   templates,
   templateId,
   setTemplateId,
+  templatesFailed = false,
+  onRetryLoad,
+  retryingLoad = false,
 }: {
   propertyType: string;
   setPropertyType: (v: string) => void;
@@ -52,6 +56,9 @@ export function PropertyStep({
   templates: WizardTemplate[];
   templateId: string;
   setTemplateId: (v: string) => void;
+  templatesFailed?: boolean;
+  onRetryLoad?: () => void;
+  retryingLoad?: boolean;
 }) {
   return (
     <div className="space-y-4">
@@ -82,7 +89,11 @@ export function PropertyStep({
       <div>
         <label htmlFor="newinsp-template" className="block text-[12px] font-bold text-ih-fg-3 mb-1.5">{m.newinsp_property_template_label()}</label>
         {/* One combobox, not a filter box + a select + an echo line. */}
-        <TemplateCombobox id="newinsp-template" templates={templates} templateId={templateId} setTemplateId={setTemplateId} />
+        {templatesFailed ? (
+          <LoadFailedRetry what={m.newinsp_templates_load_failed_what()} onRetry={onRetryLoad} retrying={retryingLoad} />
+        ) : (
+          <TemplateCombobox id="newinsp-template" templates={templates} templateId={templateId} setTemplateId={setTemplateId} />
+        )}
       </div>
     </div>
   );

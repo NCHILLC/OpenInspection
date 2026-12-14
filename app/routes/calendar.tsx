@@ -16,7 +16,6 @@ import {
   type CalendarEvent,
   type CalendarItem,
   type CalendarScope,
-  type ViewMode,
 } from "~/components/calendar/calendar-helpers";
 import { AvailabilityHeatmapWeek } from "~/components/settings/AvailabilityHeatmapWeek";
 import { RescheduleRevisionAdvisory } from "~/components/calendar/RescheduleRevisionAdvisory";
@@ -32,6 +31,8 @@ import { MonthView } from "~/components/calendar/MonthView";
 import { WeekView } from "~/components/calendar/WeekView";
 import { DayView } from "~/components/calendar/DayView";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
+import { dayKey, loadedWindow, useCalendarPaging, viewedMonth } from "~/components/calendar/calendar-paging";
+import { useRescheduleFailureToast } from "~/components/calendar/useRescheduleFailureToast";
 import { m } from "~/paraglide/messages";
 import { LoadFailedNotice } from "~/components/LoadFailedNotice";
 
@@ -43,9 +44,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const token = await requireToken(context, request);
   const api = createApi(context, { token });
   const url = new URL(request.url);
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
-  const end = new Date(now.getFullYear(), now.getMonth() + 2, 0).toISOString();
+  // The viewed month, plus one month either side, so paging refetches.
+  const month = viewedMonth(url.searchParams.get("month"), new Date());
+  const [viewYear, viewMonth] = month.split("-").map(Number);
+  const start = new Date(viewYear, viewMonth - 2, 1).toISOString();
+  const end = new Date(viewYear, viewMonth + 1, 0).toISOString();
 
   try {
     const meGet = api.auth.me.$get as unknown as (args?: unknown) => Promise<Response>;
@@ -101,7 +104,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       : [currentUserId];
 
     if (selectedUserIds.length === 0) {
-      return { events: [] as CalendarEvent[], members, currentUserId, role, scope, selectedUserIds };
+      return { events: [] as CalendarEvent[], members, currentUserId, role, scope, selectedUserIds, month };
     }
 
     const query = scope === "my"
@@ -115,7 +118,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     if (!itemsRes.ok) throw new Error(`calendar items ${itemsRes.status}`);
     const body = (await itemsRes.json()) as { data?: { items?: CalendarItem[] } };
     const events = (body.data?.items ?? []).map(calendarItemToEvent);
-    return { events, members, currentUserId, role, scope, selectedUserIds, loadFailed: false };
+    return { events, members, currentUserId, role, scope, selectedUserIds, month, loadFailed: false };
   } catch {
     return {
       loadFailed: true,
@@ -125,6 +128,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       role: "inspector",
       scope: "my" as const,
       selectedUserIds: [] as string[],
+      month,
     };
   }
 }
@@ -186,7 +190,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function CalendarPage() {
-  const { events, members, currentUserId, role, scope, selectedUserIds, loadFailed } = useLoaderData<typeof loader>();
+  const { events, members, currentUserId, role, scope, selectedUserIds, loadFailed, month: loadedMonth } = useLoaderData<typeof loader>();
   const displayTz = useDisplayTimeZone();
   const locale = useDisplayLocale();
   const navigate = useNavigate();
@@ -194,13 +198,13 @@ export default function CalendarPage() {
   // The drop target is the calendar grid itself: there is no button to disable,
   // and a second drag cannot be completed inside one request round trip.
   // submit-guard-allow-no-busy: the control is a drag target, not a button.
-  const { submit: submitReschedule, fetcher: rescheduleFetcher } = useGuardedSubmit<{ ok?: boolean; revisionStatus?: RevisionStatus | null; date?: string }>();
+  const { submit: submitReschedule, fetcher: rescheduleFetcher } = useGuardedSubmit<{ ok?: boolean; revisionStatus?: RevisionStatus | null; date?: string; message?: string | null }>();
   const navigation = useNavigation();
   const isLoading = navigation.state === "loading";
   const canManageTeam = isAdminRole(role);
 
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<ViewMode>("month");
+  useRescheduleFailureToast(rescheduleFetcher, locale);
+  const { currentDate, viewMode, goToDate, prev, next, changeView, requestedMonth } = useCalendarPaging(loadedMonth);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [blockDrawerOpen, setBlockDrawerOpen] = useState(false);
@@ -210,17 +214,6 @@ export default function CalendarPage() {
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
-
-  const prev = () => {
-    if (viewMode === "month") setCurrentDate(new Date(year, month - 1, 1));
-    else if (viewMode === "week") setCurrentDate(addDays(currentDate, -7));
-    else setCurrentDate(addDays(currentDate, -1));
-  };
-  const next = () => {
-    if (viewMode === "month") setCurrentDate(new Date(year, month + 1, 1));
-    else if (viewMode === "week") setCurrentDate(addDays(currentDate, 7));
-    else setCurrentDate(addDays(currentDate, 1));
-  };
 
   const headerTitle = useMemo(() => {
     // Header labels use varied option sets the curated formatter can't express
@@ -250,6 +243,9 @@ export default function CalendarPage() {
     const d = new Date(e.start);
     return d >= now && d < weekEnd;
   });
+  // "This week" is only knowable while the loaded window reaches it.
+  const [loadedStart, loadedEnd] = loadedWindow(loadedMonth);
+  const weekLoaded = dayKey(now) >= loadedStart && dayKey(weekEnd) <= loadedEnd;
   const drafts = thisWeekEvents.filter((e) => e.status === "draft" || e.isDraft);
   const confirmed = thisWeekEvents.length - drafts.length;
 
@@ -293,6 +289,7 @@ export default function CalendarPage() {
   function setScope(nextScope: CalendarScope) {
     const params = new URLSearchParams();
     params.set("scope", nextScope);
+    params.set("month", requestedMonth.current);
     if (nextScope === "team") params.set("userIds", members.map((member) => member.id).join(","));
     navigate(`/calendar?${params.toString()}`);
   }
@@ -303,6 +300,7 @@ export default function CalendarPage() {
       : [...selectedUserIds, memberId];
     const params = new URLSearchParams();
     params.set("scope", "team");
+    params.set("month", requestedMonth.current);
     params.set("userIds", next.join(","));
     navigate(`/calendar?${params.toString()}`);
   }
@@ -315,7 +313,9 @@ export default function CalendarPage() {
       <PageHeader
         title={m.calendar_page_title()}
         meta={
-          thisWeekEvents.length === 0
+          !weekLoaded
+            ? undefined
+            : thisWeekEvents.length === 0
             ? m.calendar_meta_none()
             : drafts.length > 0
               ? m.calendar_meta_confirmed_drafts({ confirmed, drafts: drafts.length, plural: drafts.length === 1 ? "" : "s" })
@@ -342,9 +342,9 @@ export default function CalendarPage() {
         locale={locale}
         onPrev={prev}
         onNext={next}
-        onToday={() => setCurrentDate(new Date())}
-        onJumpToMonth={setCurrentDate}
-        onViewModeChange={setViewMode}
+        onToday={() => goToDate(new Date())}
+        onJumpToMonth={goToDate}
+        onViewModeChange={changeView}
       />
 
       {isLoading && <CalendarLoadingSkeleton />}

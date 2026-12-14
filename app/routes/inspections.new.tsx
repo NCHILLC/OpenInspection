@@ -1,4 +1,4 @@
-import { useLoaderData, useNavigate } from "react-router";
+import { useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/inspections.new";
 import { requireToken } from "~/lib/session.server";
 import { createApi } from "~/lib/api-client.server";
@@ -33,6 +33,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     teamMembers: [] as WizardTeamMember[],
     quotaCaps: null as QuotaTriple | null,
     quotaUsage: null as QuotaTriple | null,
+    // A failed request is not an empty list: the wizard says so and offers a
+    // retry instead of an empty picker and a Next that can never be pressed.
+    templatesFailed: false,
+    servicesFailed: false,
   };
   try {
     const api = createApi(context, { token });
@@ -96,9 +100,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }
     }
 
-    return { templates, services, teamMembers, quotaCaps, quotaUsage };
+    return {
+      templates,
+      services,
+      teamMembers,
+      quotaCaps,
+      quotaUsage,
+      templatesFailed: !templatesRes?.ok,
+      servicesFailed: !servicesRes?.ok,
+    };
   } catch {
-    return empty;
+    return { ...empty, templatesFailed: true, servicesFailed: true };
   }
 }
 
@@ -107,9 +119,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 /* ------------------------------------------------------------------ */
 
 export default function NewInspectionRoute() {
-  const { templates, services, teamMembers, quotaCaps, quotaUsage } = useLoaderData<typeof loader>();
+  const { templates, services, teamMembers, quotaCaps, quotaUsage, templatesFailed, servicesFailed } = useLoaderData<typeof loader>();
   const sessionCtx = useSessionContext();
   const navigate = useNavigate();
+  // The wizard owns what is filled in, the loader owns the lists: revalidating
+  // reloads the lists and keeps the form.
+  const revalidator = useRevalidator();
 
   // Free-tier at-open quota gate — identical derivation to the former
   // /inspections mount. `caps` is null for standalone and paid-saas tenants,
@@ -130,6 +145,10 @@ export default function NewInspectionRoute() {
       templates={templates}
       services={services}
       teamMembers={teamMembers}
+      templatesFailed={templatesFailed}
+      servicesFailed={servicesFailed}
+      onRetryLoad={() => revalidator.revalidate()}
+      retryingLoad={revalidator.state !== "idle"}
       quotaExceededAtOpen={quotaExceededAtOpen}
     />
   );

@@ -99,5 +99,7 @@
   "find_a_time_failed": "Availability could not be checked. Try again.",
   "find_a_time_free_count": "{count} free",
   "calendar_open_dispatch": "Dispatch view",
-  "dispatch_scroll_hint": "Scroll sideways to see every inspector."
+  "dispatch_scroll_hint": "Scroll sideways to see every inspector.",
+  "calendar_reschedule_failed_generic": "The move could not be saved. Try again.",
+  "calendar_reschedule_failed": "Could not move to {date}. {reason}"
 }

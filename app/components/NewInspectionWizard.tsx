@@ -15,6 +15,7 @@ import { isOffline } from "~/lib/network-failure";
 import { PropertyStep } from "./new-inspection/PropertyStep";
 import { PeopleStep } from "./new-inspection/PeopleStep";
 import { ServicesStep } from "./new-inspection/ServicesStep";
+import type { WizardTemplate, WizardService, WizardTeamMember, AgentResult, ClientResult } from "./new-inspection/wizard-types";
 import { ConfirmStep } from "./new-inspection/ConfirmStep";
 import { ReviewPanel } from "./new-inspection/ReviewPanel";
 import { WizardLayout } from "./new-inspection/WizardLayout";
@@ -35,45 +36,7 @@ function stepLabel(id: WizardStepId): string {
   }
 }
 
-export interface WizardTemplate {
-  id: string;
-  name: string;
-  itemCount?: number;
-  // A retired template stays in the picker, disabled, with the reason it left:
-  // one that simply vanished would read as a lost permission or a broken
-  // product. `TemplateCombobox` holds both halves of that.
-  retiredAt?: number | null;
-  retiredReason?: "superseded" | "uninstalled" | null;
-  /** State or country this template is written to, null for none. Decides which
-   *  is offered FIRST, never which are available — `app/lib/template-order.ts`. */
-  jurisdiction?: string | null;
-}
-
-export interface WizardService {
-  id: string;
-  name: string;
-  price?: number | null;
-}
-
-export interface WizardTeamMember {
-  id: string;
-  name: string;
-}
-
-/** Agent row returned by the search-agents action intent. */
-export interface AgentResult {
-  id: string;
-  name: string;
-  email: string | null;
-}
-
-/** Client row returned by the search-clients action intent. Carries a phone the agent search has no use for. */
-export interface ClientResult {
-  id: string;
-  name: string;
-  email: string | null;
-  phone: string | null;
-}
+export type { WizardTemplate, WizardService, WizardTeamMember, AgentResult, ClientResult };
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
@@ -86,11 +49,20 @@ export function NewInspectionWizard({
   services: serviceCatalog = [],
   teamMembers = [],
   quotaExceededAtOpen,
+  templatesFailed = false,
+  servicesFailed = false,
+  onRetryLoad,
+  retryingLoad = false,
 }: {
   open: boolean;
   onClose: () => void;
   templates?: WizardTemplate[];
   services?: WizardService[];
+  /** The list's request failed: show a retry, not an empty picker. */
+  templatesFailed?: boolean;
+  servicesFailed?: boolean;
+  onRetryLoad?: () => void;
+  retryingLoad?: boolean;
   /** B-21 — when empty (solo workspace) the Team step is skipped entirely. */
   teamMembers?: WizardTeamMember[];
   /**
@@ -193,7 +165,9 @@ export function NewInspectionWizard({
       return m;
     });
 
-  const hasServiceCatalog = serviceCatalog.length > 0;
+  // A failed load keeps the step, so the failure is shown where services are
+  // picked instead of the step silently disappearing.
+  const hasServiceCatalog = serviceCatalog.length > 0 || servicesFailed;
 
   // B-21 — steps with nothing to decide are skipped instead of rendered as
   // empty placeholders ("No services configured" + a mandatory Next click).
@@ -413,6 +387,8 @@ export function NewInspectionWizard({
     serviceCount: services.size,
     date,
     holidayBlocked: holidayFetcher.data?.effect === "block",
+    templatesFailed,
+    servicesFailed,
   });
 
   // Derived, not mirrored: a copy would need clearing on submit AND on reset.
@@ -502,6 +478,9 @@ export function NewInspectionWizard({
               templates={orderedTemplates}
               templateId={templateId}
               setTemplateId={setTemplateId}
+              templatesFailed={templatesFailed}
+              onRetryLoad={onRetryLoad}
+              retryingLoad={retryingLoad}
             />
           )}
 
@@ -543,6 +522,9 @@ export function NewInspectionWizard({
               priceOverrides={priceOverrides}
               toggleService={toggleService}
               handlePriceOverrideChange={handlePriceOverrideChange}
+              servicesFailed={servicesFailed}
+              onRetryLoad={onRetryLoad}
+              retryingLoad={retryingLoad}
             />
           )}
 
