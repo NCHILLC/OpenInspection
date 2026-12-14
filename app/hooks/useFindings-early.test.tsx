@@ -4,11 +4,12 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, it, expect } from "vitest";
 import * as Y from "yjs";
 import { readResultMap, type ResultMap } from "~/lib/collab/results-binding";
-import { seedResultsDoc, upsertCanned } from "../../server/lib/collab/results-doc";
+import { loadResultsProjection, seedResultsDoc, upsertCanned } from "../../server/lib/collab/results-doc";
+import type { ResultsProjection } from "../../server/lib/collab/results-doc.types";
 import { DefectFieldsRow } from "~/components/editor/DefectFieldsRow";
 import { buildDefectStates } from "~/routes/inspection-edit/defect-states";
 import { FormField } from "~/components/form/FormField";
-import { readFindingQueue } from "~/lib/collab/finding-queue";
+import { buildQueueableApi, readFindingQueue, type QueueableApi } from "~/lib/collab/finding-queue";
 import { useFindings } from "./useFindings";
 
 const key = "_default:s:i";
@@ -155,4 +156,92 @@ it("restores pending field values and merges defect patches without dropping sib
     ] },
   });
   expect(readResultMap(doc)).toEqual({});
+});
+
+// Every write the editor can make, as a pair of taps on an item that already has
+// something in each list. Shown before the sync must equal saved after it.
+const WRITES: Partial<Record<keyof QueueableApi, (f: QueueableApi) => void>> = {
+  setRating: (f) => f.setRating("s", "i", "Repair"),
+  setNotes: (f) => f.setNotes("s", "i", "Typed"),
+  commitNotes: (f) => f.commitNotes("s", "i", "Committed"),
+  setItemValue: (f) => f.setItemValue("s", "i", 1995),
+  setItemAttribute: (f) => f.setItemAttribute("s", "i", "fuel", "Gas"),
+  toggleCannedComment: (f) => {
+    f.toggleCannedComment("s", "i", "information", "new", true);
+    f.toggleCannedComment("s", "i", "defects", "d", false);
+  },
+  setDefectFields: (f) => {
+    f.setDefectFields("s", "i", "d", { location: "Attic" });
+    f.setDefectFields("s", "i", "unsaved", { category: "safety" });
+  },
+  setCannedChoices: (f) => f.setCannedChoices("s", "i", "information", "n", ["Asphalt"]),
+  setCannedComment: (f) => f.setCannedComment("s", "i", "defects", "d", "Rewritten"),
+  setCannedFlagged: (f) => f.setCannedFlagged("s", "i", "limitations", "l", true),
+  insertComment: (f) => f.insertComment("s", "i", "Picked"),
+  cloneLast: (f) => expect(f.cloneLast("s", "i", [{ id: "before" }, { id: "i" }], "rating_notes")).toBe(true),
+  batchSetRating: (f) => expect(f.batchSetRating("s", [{ id: "i" }], { i: true }, "Repair")).toBe(1),
+  addPhotoToItem: (f) => f.addPhotoToItem("i", "new.jpg"),
+  addPhotoToDefect: (f) => f.addPhotoToDefect("i", { kind: "canned", id: "d" }, "defect.jpg"),
+  addPendingPhoto: (f) => {
+    for (const id of ["p3", "p4"]) f.addPendingPhoto("s", "i", null, id);
+    f.addPendingPhoto("s", "i", { kind: "custom", id: "c" }, "p5");
+  },
+  addCustomDefect: (f) => f.addCustomDefect("s", "i", { id: "c2", title: "Loose rail", comment: "", included: true }),
+  toggleCustomDefect: (f) => f.toggleCustomDefect("s", "i", "c", false),
+  addCustomLimitation: (f) => f.addCustomLimitation("s", "i", { id: "x2", title: "Snow", comment: "", included: true }),
+  toggleCustomLimitation: (f) => f.toggleCustomLimitation("s", "i", "x", false),
+  attachRepairItem: (f) =>
+    f.attachRepairItem("i", { recommendationId: "r2", summarySnapshot: "Fix", contractorTypeSnapshot: null, attachedAt: 2 }),
+  detachRepairItem: (f) => f.detachRepairItem("i", "r"),
+};
+const NOT_WRITES = ["getResult", "getPhotoCount", "debounceSave", "saveNow"];
+
+const SAVED: ResultsProjection = {
+  "_default:s:before": { rating: "Defect", notes: "Cloned" },
+  [key]: {
+    rating: "Inspected",
+    notes: "Old",
+    attributes: { age: 4 },
+    photos: [
+      { key: "a.jpg" },
+      { key: "", pendingUpload: true, pendingId: "p1" },
+      { key: "", pendingUpload: true, pendingId: "p2" },
+    ],
+    recommendations: [{ recommendationId: "r", summarySnapshot: "Old fix", contractorTypeSnapshot: null, attachedAt: 1 }],
+    tabs: {
+      information: [{ cannedId: "n", included: true }],
+      limitations: [{ cannedId: "l", included: true }],
+      defects: [{ cannedId: "d", included: true, category: "minor" }],
+    },
+    customComments: {
+      limitations: [{ id: "x", title: "Locked", comment: "", included: true }],
+      defects: [{ id: "c", title: "Crack", comment: "", included: true }],
+    },
+  },
+};
+
+it("covers every write the queue can hold", () => {
+  const api = buildQueueableApi(new Y.Doc(), {} as never);
+  expect(Object.keys(WRITES).sort()).toEqual(Object.keys(api).filter((name) => !NOT_WRITES.includes(name)).sort());
+});
+
+it.each(Object.entries(WRITES))("shows %s before the sync exactly as it is saved after", (_name, run) => {
+  const server = new Y.Doc();
+  loadResultsProjection(server, SAVED);
+  const initial = readResultMap(server);
+  const doc = new Y.Doc();
+  const { result, rerender } = renderHook(({ ready }) => useEditorFindings(doc, ready, initial), {
+    initialProps: { ready: false },
+  });
+  act(() => run(result.current));
+  const shown = result.current.getResult("i", "s");
+  expect(shown).not.toEqual(initial[key]);
+  expect(readResultMap(doc)).toEqual({});
+
+  // The server's copy lands before the ready flag and must not hide the edit.
+  act(() => Y.applyUpdate(doc, Y.encodeStateAsUpdate(server)));
+  expect(result.current.getResult("i", "s")).toEqual(shown);
+  act(() => rerender({ ready: true }));
+  expect(readResultMap(doc)[key]).toEqual(shown);
+  expect(result.current.getResult("i", "s")).toEqual(shown);
 });

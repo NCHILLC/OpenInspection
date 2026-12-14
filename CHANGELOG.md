@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The inspection editor now keeps typed values, defect severity choices and batch ratings entered while waiting for the first sync.
+- Every change made in the inspection editor while it waits for the first sync now shows at once and is kept: typed values, ticked comments, defect severities, written defects, photos, repair items, batch ratings and Clone last.
+- Photos still uploading no longer merge into one when an inspection is loaded again from the database.
 
 ### Added
 

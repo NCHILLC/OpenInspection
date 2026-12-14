@@ -125,10 +125,11 @@ export function movePhotoEntries(doc: Y.Doc, from: PhotoAddress, to: PhotoAddres
     };
 }
 
-export function pendingPhotoIds(doc: Y.Doc): Set<string> {
+/** Every photo still uploading, in the doc or in `shown`: edits waiting for the first sync are only in `shown`. */
+export function pendingPhotoIds(doc: Y.Doc, shown: Record<string, Record<string, unknown>> = {}): Set<string> {
     const ids = new Set<string>();
-    for (const item of doc.getMap<Y.Map<unknown>>('results').values()) {
-        const raw = item.toJSON() as Record<string, unknown>;
+    const saved = [...doc.getMap<Y.Map<unknown>>('results').values()].map(item => item.toJSON() as Record<string, unknown>);
+    for (const raw of [...saved, ...Object.values(shown)]) {
         const gather = (photos: PhotoRecord[]) => photos.forEach(p => { if (p.pendingId) ids.add(p.pendingId); });
         gather((raw.photos as PhotoRecord[]) ?? []);
         for (const key of ['tabs', 'customComments']) {

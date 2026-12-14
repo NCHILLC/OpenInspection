@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { logFieldEvent } from "~/lib/field-log";
 import type { ResultMap } from "./useInspection";
 import {
+  cloneSource,
   findingKey,
   type FindingsOptions,
   type AttachedRepairItem,
@@ -88,6 +89,9 @@ export function useFindings(
       setSaveStatus,
       activeUnitId: unit,
     });
+  // The effects below must not re-run when a render hands over a new lookup.
+  const sectionIdRef = useRef(sectionIdForItem);
+  sectionIdRef.current = sectionIdForItem;
   const apiForRef = useRef(apiFor);
   apiForRef.current = apiFor;
   const live = docReady || timedOutDoc === doc ? apiFor(activeUnitId) : null;
@@ -117,7 +121,7 @@ export function useFindings(
           last.unit === entry.unit && last.args[0] === entry.args[0] && last.args[1] === entry.args[1]
         ) queue.pop();
         queue.push(entry);
-        echoQueuedWrite(setResults, entry);
+        echoQueuedWrite(setResults, sectionIdRef.current, entry);
       }
       saveFindingQueue(inspectionId, queue);
       setSaveStatus("saving");
@@ -143,7 +147,7 @@ export function useFindings(
     if (!doc) return;
     return bindResultMap(doc, (next) => {
       setResults(() => next);
-      for (const entry of queueRef.current) echoQueuedWrite(setResults, entry);
+      for (const entry of queueRef.current) echoQueuedWrite(setResults, sectionIdRef.current, entry);
     });
   }, [doc, setResults]);
 
@@ -154,7 +158,7 @@ export function useFindings(
   useLayoutEffect(() => {
     queueRef.current = readFindingQueue(inspectionId);
     if (queueRef.current.length === 0) return;
-    for (const entry of queueRef.current) echoQueuedWrite(setResults, entry);
+    for (const entry of queueRef.current) echoQueuedWrite(setResults, sectionIdRef.current, entry);
     setSaveStatus("saving");
   }, [inspectionId, setResults, setSaveStatus]);
 
@@ -205,8 +209,14 @@ export function useFindings(
       const shown = (getResult(itemId, sectionId).notes as string | undefined) ?? "";
       setNotes(sectionId, itemId, shown ? shown.trimEnd() + (withExtraNewline ? "\n\n" : "\n") + text : text);
     },
-    // Cloning needs a prior finding from the live document.
-    cloneLast: () => false,
+    // Copied now, from what is on screen: the earlier item can change before the replay.
+    cloneLast: (sectionId, itemId, sectionItems, scope) => {
+      const copied = cloneSource(getResult, sectionId, itemId, sectionItems, scope);
+      if (!copied) return false;
+      waiting.setRating(sectionId, itemId, (copied.rating as string | null) ?? null);
+      if (typeof copied.notes === "string") setNotes(sectionId, itemId, copied.notes);
+      return true;
+    },
     batchSetRating: (sectionId, items, selected, rating) => {
       // Snapshot the selected ids now. Later selection changes and Undo must
       // not change which items receive the original rating.

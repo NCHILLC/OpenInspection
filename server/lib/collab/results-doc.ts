@@ -647,10 +647,10 @@ export function loadResultsProjection(doc: Y.Doc, projection: ResultsProjection)
             }
 
             // ── photos ─────────────────────────────────────────────────────────
-            if (entry.photos) {
-                for (const photo of entry.photos) {
-                    appendPhoto(doc, findingKey, photo);
-                }
+            // Photos still uploading all have an empty key, so `pendingId` tells them apart.
+            for (const photo of entry.photos ?? []) {
+                if (!photo.key && photo.pendingId) pushPendingPhoto(doc, findingKey, { ...photo, pendingId: photo.pendingId });
+                else appendPhoto(doc, findingKey, photo);
             }
 
             // ── tabs (information / limitations / defects) ──────────────────────

@@ -44,7 +44,8 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Show an edit in `results` without writing the doc.
+ * Show an edit in `results` without writing the doc. A plain patch is merged; a
+ * function returns the whole next entry, so it can also remove a field.
  *
  * Phase U (Batch C1): the bare `itemId` slot holds only ONE unit's entry, so
  * we only mirror the echo there in the common scope (`unit == null`) — the
@@ -57,12 +58,12 @@ export function echoFinding(
     unit: string | null,
     sectionId: string,
     itemId: string,
-    patch: Record<string, unknown> | ((current: ItemEntry) => Record<string, unknown>),
+    patch: Record<string, unknown> | ((current: ItemEntry) => ItemEntry),
 ): void {
     const key = findingKey(unit, sectionId, itemId);
     setResults((prev) => {
         const current = prev[key] ?? (unit == null ? prev[itemId] : undefined) ?? {};
-        const merged = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
+        const merged = typeof patch === 'function' ? { ...patch(current) } : { ...current, ...patch };
         return unit == null
             ? { ...prev, [key]: merged, [itemId]: merged }
             : { ...prev, [key]: merged };

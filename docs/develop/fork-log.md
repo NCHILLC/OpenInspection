@@ -22,7 +22,7 @@ does not need a line.
 
 ## Editing while waiting for the first sync — 2026-12-14 (#143)
 
-Upstream still returns zero for a batch rating while the document loads. This fork queues a rating for each selected item in its original unit. The editor also shows pending item values, attributes and defect fields immediately and restores them on reload. This keeps a field from resetting between keystrokes and a reopened defect from overwriting a chosen severity with the template default.
+Upstream still returns zero for a batch rating while the document loads. This fork queues a rating for each selected item in its original unit, and Clone last works the same way. The editor also shows every queued write immediately and restores it on reload: `echoQueuedWrite` runs the write on a throwaway document holding only that finding, so what shows is what the replay saves. This keeps a field from resetting between keystrokes and a reopened defect from overwriting a chosen severity with the template default. `loadResultsProjection` also keys photos still uploading by `pendingId`, since their empty `key` merged them into one.
 
 ## Editor writes before the document is ready — 2026-12-13, hand-ported from upstream `6c3592c7`, `2075392e`, `7f2460b4`, `ab33ae99`
 
