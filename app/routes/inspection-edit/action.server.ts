@@ -50,7 +50,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  if (refused) return refused;
  // "Mark complete and publish": fire complete first — idempotent and
  // non-blocking, so a failure there never stops the publish that follows.
- if (formData.get("markComplete") === "true") await completeEndpoint().catch(() => undefined);
+ // The answer says whether it landed, so the header shows what the server stored even if publish is then refused.
+ const completed = formData.get("markComplete") === "true" && (await completeEndpoint().catch(() => null))?.ok === true;
  // AUTO-SIGN IS SET HERE, AND AWAITED, because the publish handler decides
  // whether to sign by re-reading the inspection row. The checkbox used to
  // fire its own fetcher alongside this request, so the two raced: when the
@@ -69,9 +70,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  // completed before publishing the report.") that the inspector MUST see —
  // returning a bare { ok:false } here routed the publish through the generic
  // autosave "Save failed" toast and swallowed the real reason.
- if (!res.ok) return { ok: false as const, intent: "publish", error: await publishFailureMessage(res) };
+ if (!res.ok) return { ok: false as const, intent: "publish", error: await publishFailureMessage(res), completed };
  const published = (await res.json().catch(() => null)) as { data?: { isnSync?: IsnSync | null } } | null; // shown on the receipt
- return { ok: true as const, intent: "publish", isnSync: published?.data?.isnSync ?? null };
+ return { ok: true as const, intent: "publish", isnSync: published?.data?.isnSync ?? null, completed };
  }
 
  // B-22 follow-up (C-12 class): the settings sheet's "Save changes" used to

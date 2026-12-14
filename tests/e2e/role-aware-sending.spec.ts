@@ -268,7 +268,15 @@ test.describe.serial('Role-aware report sending (Spec 2 Task 8)', () => {
     const completeRes = await apiPost(request, `/api/inspections/${inspectionId}/complete`, adminToken, {});
     expect(completeRes.status(), 'inspection must complete').toBe(200);
     const publishRes = await apiPost(request, `/api/inspections/${inspectionId}/publish`, adminToken, {});
-    expect(publishRes.status(), 'report must publish').toBe(200);
+    // #144: a bare status number cannot say whether the app refused the publish or the local proxy in front
+    // of it answered, so a non-200 carries the body text and every header except cookies (which the app's
+    // security headers and content type tell apart from the proxy's).
+    let publishFailure = '';
+    if (publishRes.status() !== 200) {
+      const { 'set-cookie': _cookies, ...headers } = publishRes.headers();
+      publishFailure = ` (status ${publishRes.status()} ${publishRes.statusText()}; headers ${JSON.stringify(headers)}; body ${(await publishRes.text()).slice(0, 2000)})`;
+    }
+    expect(publishRes.status(), `report must publish${publishFailure}`).toBe(200);
   });
 
   test('manual "Send report" -> the listing agent (a non-client role) gets their own tokenized link', async ({

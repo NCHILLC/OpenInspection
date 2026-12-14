@@ -96,6 +96,34 @@ describe('editor action — order-lifecycle intents (IA-30 Task 4)', () => {
         expect(publishPost).toHaveBeenCalledTimes(1);
         expect(res).toMatchObject({ ok: true, intent: 'publish' });
     });
+
+    // The editor header must show what the server stored, so the answer says whether the complete step landed.
+    it('a publish refused AFTER complete landed reports completed: true', async () => {
+        publishPost.mockResolvedValue(Response.json({ error: { message: 'Publish refused' } }, { status: 409 }));
+        const res = await post({ intent: 'publish', markComplete: 'true' });
+        expect(res).toMatchObject({ ok: false, intent: 'publish', error: 'Publish refused', completed: true });
+    });
+
+    it('a refused publish whose complete step failed reports completed: false', async () => {
+        completePost.mockResolvedValue(new Response(null, { status: 500 }));
+        publishPost.mockResolvedValue(Response.json({ error: { message: 'Publish refused' } }, { status: 409 }));
+        expect(await post({ intent: 'publish', markComplete: 'true' })).toMatchObject({ ok: false, completed: false });
+        completePost.mockRejectedValue(new Error('complete boom'));
+        expect(await post({ intent: 'publish', markComplete: 'true' })).toMatchObject({ ok: false, completed: false });
+    });
+
+    it('a publish refused by the pre-check never completes, so it reports no completion', async () => {
+        publishCheckGet.mockResolvedValue(Response.json({ error: { message: 'Not ready' } }, { status: 409 }));
+        const res = await post({ intent: 'publish', markComplete: 'true' });
+        expect(completePost).not.toHaveBeenCalled();
+        expect(res).toMatchObject({ ok: false, intent: 'publish' });
+        expect((res as { completed?: boolean }).completed).toBeFalsy();
+    });
+
+    it('a successful publish reports completed only when the complete step landed', async () => {
+        expect(await post({ intent: 'publish', markComplete: 'true' })).toMatchObject({ ok: true, completed: true });
+        expect(await post({ intent: 'publish' })).toMatchObject({ ok: true, completed: false });
+    });
 });
 
 
