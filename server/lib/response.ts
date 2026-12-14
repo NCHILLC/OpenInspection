@@ -1,5 +1,6 @@
-import type { Context } from 'hono';
+import type { Context, TypedResponse } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { JSONParsed } from 'hono/utils/types';
 import type { ErrorCode } from './errors';
 
 /**
@@ -17,9 +18,12 @@ interface ApiResponse<T = unknown> {
 }
 
 /**
- * Sends a successful JSON response.
+ * Sends a successful JSON response. The return type is written out because the
+ * inferred one exhausts tsc's heap since hono 4.13.19 (honojs/hono#5682).
  */
-export function sendSuccess<T>(c: Context, data: T, status: ContentfulStatusCode = 200, meta?: Record<string, unknown>) {
+export function sendSuccess<T>(
+    c: Context, data: T, status: ContentfulStatusCode = 200, meta?: Record<string, unknown>,
+): Response & TypedResponse<JSONParsed<ApiResponse<T>>, ContentfulStatusCode, 'json'> {
     const response: ApiResponse<T> = {
         success: true,
         data,
