@@ -83,7 +83,11 @@ export interface FindingsOptions {
    */
   notesFetcher?: ReturnType<typeof useFetcher>;
   /** #181 — the editor routes every write through the Yjs doc (collab). */
-  collab?: { doc: import("yjs").Doc };
+  collab?: {
+    doc: import("yjs").Doc;
+    /** `isResultsDocReady`: until it is true, `useFindings` queues writes. */
+    ready: boolean;
+  };
   /**
    * Phase U (Batch C1) — the active per-unit scope. `null`/undefined (default)
    * = the `_default` common scope (identical to pre-Phase-U behavior). When a

@@ -24,6 +24,7 @@ import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 
 import { purgeInspectionOfflineData } from "../../../app/lib/collab/offline-purge";
+import { readFindingQueue, saveFindingQueue } from "../../../app/lib/collab/finding-queue";
 import {
     putPendingMedia,
     listPendingMedia,
@@ -93,8 +94,11 @@ describe("purgeInspectionOfflineData", () => {
     });
 
     it("leaves every other inspection on the device untouched", async () => {
+        for (const id of [DELETED, SURVIVOR]) saveFindingQueue(id, [{ unit: null, name: "setRating", args: ["s1", "i1", "Defect"] }]);
         await purgeInspectionOfflineData(DELETED);
 
+        expect(readFindingQueue(DELETED)).toEqual([]);
+        expect(readFindingQueue(SURVIVOR)).toHaveLength(1);
         expect(await resultsDbHasData(SURVIVOR)).toBe(true);
         const survivors = await listPendingMedia(SURVIVOR);
         expect(survivors.map((r) => r.pendingId)).toEqual(["pend-survivor-1"]);

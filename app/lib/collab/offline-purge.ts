@@ -20,7 +20,7 @@
  * This is device-local and best-effort, and it has to be read that way:
  *
  *  ✔ the browser profile that performed the deletion, for that inspection:
- *    its Yjs results database and its queued upload bytes.
+ *    its Yjs results database, its queued upload bytes and its queued writes.
  *
  *  ✘ every OTHER device or browser profile that ever opened that inspection.
  *    There is no push channel to them and no server-side record of which
@@ -28,7 +28,7 @@
  *    (for the Yjs database) until something else calls this function there.
  *  ✘ a device that is offline when the deletion happens — including the one
  *    doing the deleting, if the list page is operating from cache.
- *  ✘ anything outside these two IndexedDB stores: an OS-level screenshot, a
+ *  ✘ anything outside those three stores: an OS-level screenshot, a
  *    photo still in the camera roll, an HTTP cache entry.
  *
  * So this closes the common case (the inspector's own phone or laptop) and
@@ -40,6 +40,7 @@
  * throws would take down the caller's delete flow, which is the worse outcome.
  */
 import { deleteResultsDb } from "./results-doc-connection";
+import { saveFindingQueue } from "./finding-queue";
 import { listPendingMedia, deletePendingMedia } from "./media-pending-store";
 
 export interface OfflinePurgeResult {
@@ -57,6 +58,8 @@ const NOT_ATTEMPTED: OfflinePurgeResult = {
 export async function purgeInspectionOfflineData(inspectionId: string): Promise<OfflinePurgeResult> {
     if (!inspectionId) return NOT_ATTEMPTED;
     if (typeof indexedDB === "undefined") return NOT_ATTEMPTED;
+
+    saveFindingQueue(inspectionId, []);
 
     // Queued media FIRST. Those are client-produced bytes that exist nowhere
     // else, so if only one of the two deletes gets to run, it should be this
