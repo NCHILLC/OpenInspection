@@ -1,5 +1,6 @@
 import type { createApi } from "~/lib/api-client.server";
 import type { RevisionStatus } from "../../server/lib/statutory/revision-status";
+import { m } from "~/paraglide/messages";
 
 /**
  * Move one inspection to a new date, and report what that did to its statutory
@@ -13,10 +14,11 @@ import type { RevisionStatus } from "../../server/lib/statutory/revision-status"
  * action used to answer `{ ok: res.ok }`, so that verdict was calculated on
  * every reschedule and shown to nobody.
  *
- * ── WHY A FAILED PATCH REPORTS NOTHING ──────────────────────────────────────
- * A refused reschedule moved no date, so there is no new revision to describe.
- * Reading the body there would at best relay an error envelope into a banner
- * about statutory revisions.
+ * ── WHY A FAILED PATCH REPORTS A MESSAGE, NOT A REVISION ────────────────────
+ * A refused reschedule moved no date, so there is no new revision to describe
+ * and `revisionStatus` stays null. The failure itself must still be said: the
+ * grid not moving reads as a missed drop, not a refused one. The error
+ * envelope's message is relayed as `message` for the page to toast.
  *
  * ── WHY AN UNREADABLE BODY IS NOT A FAILURE ─────────────────────────────────
  * The date HAS been written by that point. Throwing on a body that is not JSON
@@ -25,15 +27,20 @@ import type { RevisionStatus } from "../../server/lib/statutory/revision-status"
 export async function rescheduleInspection(
     api: ReturnType<typeof createApi>,
     { id, date }: { id: string; date: string },
-): Promise<{ ok: boolean; revisionStatus: RevisionStatus | null; date: string }> {
-    const res = await api.inspections[":id"].$patch({ param: { id }, json: { date } });
+): Promise<{ ok: boolean; revisionStatus: RevisionStatus | null; date: string; message: string | null }> {
+    const failure = { ok: false, revisionStatus: null, date, message: m.calendar_reschedule_failed_generic() };
+    // A request that never reached the API is a refusal too, not an error page.
+    const res = await api.inspections[":id"].$patch({ param: { id }, json: { date } }).catch(() => null);
+    if (!res) return failure;
 
-    const body = res.ok
-        ? await res.json().catch(() => null) as { data?: { revisionStatus?: RevisionStatus } } | null
-        : null;
+    const body = await res.json().catch(() => null) as {
+        data?: { revisionStatus?: RevisionStatus };
+        error?: { message?: string };
+    } | null;
+    if (!res.ok) return { ...failure, message: body?.error?.message ?? failure.message };
 
     // The date rides back because every one of the banner's sentences
     // interpolates it; without it they render "dated , which falls under
     // revision X", which is worse than saying nothing.
-    return { ok: res.ok, revisionStatus: body?.data?.revisionStatus ?? null, date };
+    return { ok: true, revisionStatus: body?.data?.revisionStatus ?? null, date, message: null };
 }

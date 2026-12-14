@@ -33,7 +33,7 @@ The Dec 3 list, checked against this fork's code: item 5 (`5dfc3cac`, `0966a08a`
 ## Upstream sort, Dec 3 to Dec 14 — 2026-12-14
 
 130 non-merge commits after `b829d5a8`, through `1afd1e75`, sorted by subject, the files each touches and a read of the fork's code for the takes. None applies clean.
-- **Take:** `33b3cfc2` and `f208104a` (calendar loads the month being viewed), `0ee25fb0` (a refused reschedule says so; not its Undo), `a67d7ef6` (New Inspection says when its lists failed to load), and the two ported above.
+- **Taken the same day:** `33b3cfc2` and `f208104a` (calendar loads the month being viewed), `0ee25fb0` (a refused reschedule says so; not its Undo or its disabled buttons), `a67d7ef6` (New Inspection says when its lists failed to load), and the two ported above. **Deviation:** `app/components/calendar/calendar-paging.ts` also follows the browser's Back button and the sidebar link, which changed the loaded month but not the one on screen.
 - **Held, the owner's call:** `c3e21c73` (New Inspection without a service); the North Carolina summary page (`665e628c` to `48f0d29a`, 17 commits, migration); deposits at booking (`1a7628e4` and 9 fixes); publish and hub screens `d3b17206`, `9970c591`, `71f475b5`, `242e4205`; rating and summary behaviour `2fc00bd3`, `1082270f`, `6cd8962b`, `eef6cb98`; `5e9f8f96` (drops template columns).
 - **Never take:** the migration squash `2ca15b26`.
 - **Skipped:** upstream's CI, releases, dependency bumps the fork already has, self-host deploy workflow, and the rebuilt `field-ui` phone screens (#488 to #494).

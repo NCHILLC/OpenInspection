@@ -2,6 +2,7 @@ import { formatPriceCents } from "~/lib/wizard-steps";
 import { getEffectivePriceCents } from "../../../server/lib/effective-price";
 import { MoneyInput } from "~/components/MoneyInput";
 import type { WizardService } from "../NewInspectionWizard";
+import { LoadFailedRetry } from "./LoadFailedRetry";
 import { m } from "~/paraglide/messages";
 
 export function ServicesStep({
@@ -10,13 +11,22 @@ export function ServicesStep({
   priceOverrides,
   toggleService,
   handlePriceOverrideChange,
+  servicesFailed = false,
+  onRetryLoad,
+  retryingLoad = false,
 }: {
   serviceCatalog: WizardService[];
   services: Set<string>;
   priceOverrides: Map<string, number>;
   toggleService: (id: string) => void;
   handlePriceOverrideChange: (serviceId: string, cents: number | null, catalogCents: number | null | undefined) => void;
+  servicesFailed?: boolean;
+  onRetryLoad?: () => void;
+  retryingLoad?: boolean;
 }) {
+  if (servicesFailed) {
+    return <LoadFailedRetry what={m.newinsp_services_load_failed_what()} onRetry={onRetryLoad} retrying={retryingLoad} />;
+  }
   return (
     <div className="space-y-2">
       <label className="block text-[12px] font-bold text-ih-fg-3 mb-1.5">{m.newinsp_services_label()}</label>

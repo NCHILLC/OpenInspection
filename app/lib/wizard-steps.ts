@@ -31,6 +31,10 @@ export interface StepGateState {
   serviceCount: number;
   date: string;
   holidayBlocked: boolean;
+  /** The templates / services request failed, so nothing can be picked: the
+   *  reason says the load failed, not that the inspector skipped a pick. */
+  templatesFailed?: boolean;
+  servicesFailed?: boolean;
 }
 
 /**
@@ -50,7 +54,7 @@ export function stepBlockedReason(step: WizardStepId, s: StepGateState): string 
       // propertyAddress has a min(5) server constraint — enforce it here so the
       // wizard cannot advance into an inevitable 400.
       if (s.address.trim().length < 5) return m.newinsp_gate_address();
-      if (s.templateId.length === 0) return m.newinsp_gate_template();
+      if (s.templateId.length === 0) return s.templatesFailed ? m.newinsp_gate_load_failed() : m.newinsp_gate_template();
       return null;
     case 'people':
       // People is optional as a whole, but a contact detail with no name is not
@@ -60,7 +64,8 @@ export function stepBlockedReason(step: WizardStepId, s: StepGateState): string 
       if (s.clientEmailInvalid || s.agentEmailInvalid) return m.newinsp_gate_client_email();
       return null;
     case 'services':
-      return s.serviceCount === 0 ? m.newinsp_gate_service() : null;
+      if (s.serviceCount > 0) return null;
+      return s.servicesFailed ? m.newinsp_gate_load_failed() : m.newinsp_gate_service();
     case 'confirm':
       if (s.date.length === 0) return m.newinsp_gate_date();
       if (s.holidayBlocked) return m.newinsp_gate_holiday();

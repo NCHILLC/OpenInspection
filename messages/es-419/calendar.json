@@ -99,5 +99,7 @@
   "find_a_time_failed": "No se pudo comprobar la disponibilidad. Inténtalo de nuevo.",
   "find_a_time_free_count": "{count} libres",
   "calendar_open_dispatch": "Vista de despacho",
-  "dispatch_scroll_hint": "Desplázate de lado para ver a todos los inspectores."
+  "dispatch_scroll_hint": "Desplázate de lado para ver a todos los inspectores.",
+  "calendar_reschedule_failed_generic": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+  "calendar_reschedule_failed": "No se pudo mover a {date}. {reason}"
 }
