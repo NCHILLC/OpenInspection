@@ -22,7 +22,7 @@ const CATEGORIES = [
 // inclusion checkbox (CannedCommentRow, as="label"). Rendering it bare passes
 // while the shipped UI is unusable — a click on a button inside a label is
 // forwarded to the label's control. Every test here uses the real nesting.
-function renderRow(value: Record<string, unknown>, onChange = vi.fn()) {
+function renderRow(value: Record<string, unknown>, onChange = vi.fn(), templateCategory?: string) {
   render(
     <label>
       <input type="checkbox" data-testid="inclusion" onChange={() => {}} checked readOnly />
@@ -32,6 +32,7 @@ function renderRow(value: Record<string, unknown>, onChange = vi.fn()) {
         locationSuggestions={[]}
         onChange={onChange}
         categories={CATEGORIES}
+        templateCategory={templateCategory}
       />
     </label>,
   );
@@ -97,8 +98,19 @@ describe("DefectFieldsRow severity", () => {
     expect(onChange).toHaveBeenCalledWith("d1", { category: "cat-minor" });
   });
 
+  // The template stores a name ("safety") or an id; stamping the first severity
+  // instead published every ticked safety defect as the mildest one.
+  it.each([["safety/major", "cat-safety"], ["cat-moderate", "cat-moderate"], ["deleted-one", "cat-minor"]])(
+    "defaults template severity %s to %s",
+    (templateCategory, expected) => {
+      const onChange = renderRow({}, vi.fn(), templateCategory);
+      expect(onChange).toHaveBeenCalledWith("d1", { category: expected });
+      expect(screen.getByTestId(`defect-severity-${expected}`).getAttribute("aria-checked")).toBe("true");
+    },
+  );
+
   it("does not overwrite a severity that is already stored", () => {
-    const onChange = renderRow({ category: "cat-moderate" });
+    const onChange = renderRow({ category: "cat-moderate" }, vi.fn(), "cat-safety");
     expect(onChange).not.toHaveBeenCalled();
   });
 

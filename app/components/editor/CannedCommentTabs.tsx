@@ -335,6 +335,7 @@ export function CannedCommentTabs(props: CannedCommentTabsProps) {
                     onChange={onDefectFields ?? (() => {})}
                     locationRequired={(requiredDefectFields?.location ?? false) || missingFields?.get(entry.id)?.location}
                     categories={customCategories}
+                    templateCategory={(entry as CannedDefect).category}
                     categoryColor={categoryColor}
                   />
                 )}

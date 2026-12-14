@@ -73,6 +73,12 @@ describe("CannedCommentTabs rows (behavior-preserving swap)", () => {
     expect((included.match(/data-testid="photo-chip"/g) || []).length).toBe(2);
   });
 
+  it("selects the template's own severity on a defect that has none stored", () => {
+    const out = html(["d1"], { customCategories: [{ id: "cat-m", name: "maintenance" }, { id: "cat-s", name: "safety" }] });
+    expect(out).toMatch(/aria-checked="true"[^>]*data-testid="defect-severity-cat-s"/);
+    expect(out).toMatch(/aria-checked="false"[^>]*data-testid="defect-severity-cat-m"/);
+  });
+
   it("renders the custom row with its category chip, inspector-added badge, and photo chip", () => {
     const out = html([]);
     expect(out).toContain("Gutter loose");
