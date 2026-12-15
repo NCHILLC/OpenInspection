@@ -7,6 +7,8 @@ import { useEditorPhotoUpload } from "./useEditorPhotoUpload";
 vi.mock("~/components/media-studio/preprocessImage", () => ({
     preprocessImage: (f: File) => Promise.resolve(f),
 }));
+const logFieldEvent = vi.fn();
+vi.mock("~/lib/field-log", () => ({ logFieldEvent: (...a: unknown[]) => logFieldEvent(...a) }));
 const pushToast = vi.fn();
 vi.mock("~/hooks/useToast", () => ({ pushToast: (...a: unknown[]) => pushToast(...a) }));
 
@@ -123,6 +125,7 @@ beforeEach(() => {
     submit.mockClear();
     drain.mockClear();
     enqueueMedia.mockClear();
+    logFieldEvent.mockClear();
     appendPendingPhoto.mockClear();
     appendPendingPhotoToDefect.mockClear();
     openPhotoStudio.mockClear();
@@ -482,5 +485,16 @@ describe("useEditorPhotoUpload — the camera's Item / Defect toggle", () => {
         act(() => result.current.handleAnnotateShot({ defect: true, fromEnd: 0 }));
         // The armed defect's title rides along so the markup header can name it (canvas S08).
         expect(defectPhotoOps.setStudio).toHaveBeenCalledWith(expect.objectContaining({ photoIndex: 0, url: expect.stringContaining("d-k0"), name: "Cracked flashing" }));
+    });
+});
+
+describe("useEditorPhotoUpload field log", () => {
+    it("records photo_add for a camera frame, a defect camera frame and a library pick", async () => {
+        const { result } = setup();
+        await shootAFrame(result.current.handleCameraFrame);
+        act(() => result.current.openPickerForDefect({ kind: "canned", id: "d1" }));
+        await shootAFrame(result.current.handleCameraFrame);
+        await pickAPhoto(result.current.handlePhotoUpload);
+        expect(logFieldEvent.mock.calls).toEqual(Array(3).fill(["action", "photo_add"]));
     });
 });
