@@ -78,6 +78,14 @@ export const MovePhotoSchema = z.object({
     fromSectionId: z.string().optional().describe('Source section id for composite finding key'),
 }).openapi('MovePhotoRequest');
 
+// Reuse a photo already on the inspection in a second place: the stored files to
+// copy. The editor adds the returned keys to the target item or defect itself.
+export const CopyPhotoSchema = z.object({
+    key: z.string().min(1).max(512).describe('Stored key of the original photo, in this inspection\'s photos folder'),
+    croppedKey: z.string().min(1).max(512).optional().describe('Stored key of its crop, when it has one'),
+    annotatedKey: z.string().min(1).max(512).optional().describe('Stored key of its markup, when it has one'),
+}).openapi('CopyPhotoRequest');
+
 /**
  * Media Studio (cover crop) — re-editable crop transform applied to the
  * source cover image, in source-pixel coordinates.

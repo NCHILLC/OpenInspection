@@ -1,5 +1,7 @@
 import * as Y from 'yjs';
 import { rebindPendingMedia } from './media-pending-store';
+import { appendPhoto as docAppendPhoto } from '../../../server/lib/collab/results-doc';
+import type { PhotoEntry } from '../../../server/lib/collab/results-doc.types';
 
 export type PhotoDestination = {
     itemId: string;
@@ -123,6 +125,26 @@ export function movePhotoEntries(doc: Y.Doc, from: PhotoAddress, to: PhotoAddres
         });
         doc.transact(() => transfer(to, from, restore));
     };
+}
+
+/**
+ * Add photo copies to an item or an included defect row in one transaction. Each entry
+ * must already carry keys of its own (see `copyPhotoFiles` on the server), so removing it
+ * later, by key within this one place, cannot reach the photo it was copied from.
+ * An item that has no results yet is seeded; a defect row must exist and be included.
+ */
+export function addPhotoEntries(doc: Y.Doc, to: PhotoAddress, entries: PhotoRecord[]): boolean {
+    if (!entries.length) return false;
+    if (!to.defectTarget) {
+        doc.transact(() => entries.forEach(entry => docAppendPhoto(doc, to.findingKey, entry as PhotoEntry)));
+        return true;
+    }
+    if (!destinationExists(doc, to, true)) return false;
+    doc.transact(() => {
+        const current = photosAt(doc, to);
+        writePhotos(doc, to, [...current, ...entries.filter(e => !current.some(p => p.key === e.key))]);
+    });
+    return true;
 }
 
 /** Every photo still uploading, in the doc or in `shown`: edits waiting for the first sync are only in `shown`. */

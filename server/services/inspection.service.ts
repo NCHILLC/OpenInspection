@@ -268,6 +268,8 @@ export class InspectionService {
         return this.photo.uploadPhoto(id, tenantId, itemId, file);
     }
 
+    copyPhoto(id: string, tenantId: string, source: { key: string; croppedKey?: string | undefined; annotatedKey?: string | undefined }) { return this.photo.copyPhoto(id, tenantId, source); }
+
     async getMediaCenter(
         inspectionId: string,
         tenantId: string,

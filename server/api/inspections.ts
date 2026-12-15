@@ -28,6 +28,7 @@ import bulkRoutes from './inspections/bulk';
 import scheduleRoutes from './inspections/schedule';
 import mediaRoutes from './inspections/media';
 import mediaStudioRoutes from './inspections/media-studio';
+import photoCopyRoutes from './inspections/photo-copy';
 import publishRoutes from './inspections/publish';
 import publishCheckRoutes from './inspections/publish-check';
 import reportGateRoutes from './inspections/report-gate';
@@ -66,6 +67,7 @@ export const inspectionsRoutes = createApiRouter()
     .route('/', resultsRoutes)
     .route('/', mediaRoutes)
     .route('/', mediaStudioRoutes)
+    .route('/', photoCopyRoutes)
     .route('/', publishCheckRoutes)
     .route('/', publishRoutes)
     .route('/', reportGateRoutes)

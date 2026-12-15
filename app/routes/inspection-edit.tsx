@@ -65,6 +65,7 @@ import { VideoCapture } from "~/components/media-studio/VideoCapture";
 import { fullResUrl } from "~/components/media-studio/cropImage";
 import { PublishGateModal } from "~/components/editor/PublishGateModal";
 import { AddMediaChooser } from "~/components/editor/AddMediaChooser";
+import { InspectionPhotoPicker, photoReuseDestination, type PhotoReuseDestination } from "~/components/editor/InspectionPhotoPicker";
 import { RecropWarningModal } from "~/components/editor/RecropWarningModal";
 import { StructureDeleteModal } from "~/components/editor/StructureDeleteModal";
 import { AddSectionPromptModal } from "~/components/editor/AddSectionPromptModal";
@@ -230,6 +231,8 @@ export default function InspectionEditPage() {
   * use the offline photo queue — clip sizes make IndexedDB replay impractical). */
  const [addMediaChooser, setAddMediaChooser] = useState<{ itemId: string } | null>(null);
  const [videoCaptureTarget, setVideoCaptureTarget] = useState<{ itemId: string } | null>(null);
+ // "From this inspection": the item or defect row the picked photos are copied to.
+ const [photoReuse, setPhotoReuse] = useState<PhotoReuseDestination | null>(null);
 
  /* ---------------------------------------------------------------- */
  /* Core state (useInspection) */
@@ -1075,7 +1078,7 @@ export default function InspectionEditPage() {
  /* Photo upload */
  /* ---------------------------------------------------------------- */
 
- const { handlePhotoUpload, handleCameraFrame, openPickerForItem, openPickerForChecklistItem, openPickerForDefect, clearPhotoTarget, armedDefectName, setCameraTarget, handleAnnotateShot } = useEditorPhotoUpload({
+ const { handlePhotoUpload, handleCameraFrame, openPickerForItem, openPickerForChecklistItem, openPickerForDefect, clearPhotoTarget, armedPhotoTarget, armedDefectName, setCameraTarget, handleAnnotateShot } = useEditorPhotoUpload({
  state,
  findings,
  uploadFetcher,
@@ -1516,7 +1519,16 @@ export default function InspectionEditPage() {
  setAddMediaChooser(null);
  setVideoCaptureTarget(t);
  }}
+ onFromInspection={collab?.doc ? () => {
+ const { itemId } = addMediaChooser;
+ setPhotoReuse(photoReuseDestination(state.sections, itemId, state.sectionIdForItem(itemId) ?? state.currentSection?.id, activeUnitId, armedPhotoTarget()));
+ setAddMediaChooser(null);
+ clearPhotoTarget();
+ } : undefined}
  />
+ )}
+ {photoReuse && collab?.doc && (
+ <InspectionPhotoPicker doc={collab.doc} inspectionId={String(state.inspection.id)} sections={state.sections} destination={photoReuse} onClose={() => setPhotoReuse(null)} />
  )}
 
  {/* Plan 7 — video capture + pluggable backend upload overlay. */}

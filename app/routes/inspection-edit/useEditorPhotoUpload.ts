@@ -61,6 +61,8 @@ export interface EditorPhotoUpload {
     openPickerForDefect: (target: NonNullable<PendingPhotoTarget>, name?: string, open?: "camera") => void;
     /** The inspector backed out of the chooser — drop any armed target. */
     clearPhotoTarget: () => void;
+    /** The defect row the chooser was opened from, or null for the item: where "From this inspection" adds its copies. */
+    armedPhotoTarget: () => PendingPhotoTarget;
     /** The armed defect's name while its camera session lasts, for the camera's Defect segment. */
     armedDefectName: string | null;
     /** The camera's Item / Defect toggle: aim the next frames at the armed defect, or at the whole item. */
@@ -388,6 +390,7 @@ export function useEditorPhotoUpload({
         armedDefectRef.current = null;
         setArmedDefectName(null);
     }, []);
+    const armedPhotoTarget = useCallback(() => pendingPhotoTargetRef.current, []);
     const setCameraTarget = useCallback((kind: "item" | "defect") => {
         pendingPhotoTargetRef.current = kind === "defect" ? armedDefectRef.current : null;
     }, []);
@@ -416,6 +419,7 @@ export function useEditorPhotoUpload({
         openPickerForChecklistItem,
         openPickerForDefect,
         clearPhotoTarget,
+        armedPhotoTarget,
         armedDefectName,
         setCameraTarget,
         handleAnnotateShot,
