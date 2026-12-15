@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { SESSION_IDLE_SECONDS } from './auth/session-lifetime';
 
 /**
  * The session cookie's name. `__Host-` is not decoration: the prefix makes the
@@ -40,13 +41,14 @@ export function bearerToken(c: Context): string | undefined {
  * security attributes on every setCookie, and five hand-maintained copies is
  * four chances to miss the next policy change.
  */
-export function authCookieOptions() {
+export function authCookieOptions(maxAge = SESSION_IDLE_SECONDS) {
     return {
         httpOnly: true,
         secure: true,
         sameSite: 'Strict' as const,
         path: '/',
-        maxAge: 60 * 60 * 24,
+        // A renewal passes the token's remaining life, so the cookie never outlives it.
+        maxAge,
     };
 }
 

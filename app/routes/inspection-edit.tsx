@@ -21,6 +21,7 @@ import { useEditorPhotoUpload } from "./inspection-edit/useEditorPhotoUpload";
 import { useCannedComments } from "~/hooks/useCannedComments";
 import { useUnsavedChanges, unsavedChangesAtRisk } from "~/hooks/useUnsavedChanges";
 import { usePresence } from "~/hooks/usePresence";
+import { useSessionRenewal } from "~/hooks/useSessionRenewal";
 import { ThemeSegmentControl } from "~/components/sidebar/ThemeSegmentControl";
 import { useResultsDoc } from "~/lib/collab/use-results-doc";
 import { isResultsDocReady } from "~/lib/collab/results-doc-ready";
@@ -131,6 +132,7 @@ export { action } from "./inspection-edit/action.server";
 /* ------------------------------------------------------------------ */
 
 export default function InspectionEditPage() {
+ useSessionRenewal();
  const loaderData = useLoaderData<typeof loader>();
  const displayLocale = useDisplayLocale();
  const fetcher = useFetcher();

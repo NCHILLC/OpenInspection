@@ -38,3 +38,16 @@ export function classifyJwtPayload(payload: JWTPayload): JwtClassification | nul
 
     return { kind: 'unscoped', userId, role: userRole as UserRole };
 }
+
+/**
+ * When the person last really signed in (password, 2FA, SSO, invite), in epoch
+ * seconds. A token minted at sign-in has only `iat`, which is that moment; a
+ * renewed one (server/api/auth/session.ts) carries the original as `auth_time`
+ * beside a fresh `iat`. Session invalidation compares against THIS, never
+ * `iat`, so a renewal cannot carry a session past a password change.
+ */
+export function signedInAt(payload: JWTPayload): number | undefined {
+    if (typeof payload.iat !== 'number') return undefined;
+    const authTime = payload['auth_time'];
+    return typeof authTime === 'number' ? Math.min(payload.iat, authTime) : payload.iat;
+}

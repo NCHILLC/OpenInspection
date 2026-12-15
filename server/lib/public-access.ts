@@ -12,7 +12,7 @@
 
 import type { Context } from 'hono';
 import { verifyJwt, type JwtKeyring } from './jwt-keyring';
-import { classifyJwtPayload } from './auth/jwt-claims';
+import { classifyJwtPayload, signedInAt } from './auth/jwt-claims';
 import type { HonoConfig } from '../types/hono';
 import { portalLinkState, type PortalLinkState } from './portal-link-state';
 import { bearerToken } from './auth-helpers';
@@ -117,12 +117,12 @@ export async function resolveOwnerPreviewToken(
         // Honor KV session invalidation (password change/reset/delete) — mirror
         // the global jwtAuthMiddleware so a revoked owner token can't preview.
         const userId = payload.sub as string | undefined;
-        const tokenIat = payload.iat as number | undefined;
+        const signedIn = signedInAt(payload);
         if (userId && kvGet) {
             const invalidatedAt = await kvGet(`pwchanged:${userId}`);
             if (invalidatedAt) {
                 const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) return null;
+                if (!signedIn || signedIn < invalidatedTs) return null;
             }
         }
         return classification.tenantId;
@@ -148,12 +148,12 @@ async function resolveOwnerPreviewTokenFull(
         if (classification?.kind !== 'tenant') return null;
         const userId = payload.sub as string | undefined;
         if (!userId) return null;
-        const tokenIat = payload.iat as number | undefined;
+        const signedIn = signedInAt(payload);
         if (kvGet) {
             const invalidatedAt = await kvGet(`pwchanged:${userId}`);
             if (invalidatedAt) {
                 const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) return null;
+                if (!signedIn || signedIn < invalidatedTs) return null;
             }
         }
         return { tenantId: classification.tenantId, userId };

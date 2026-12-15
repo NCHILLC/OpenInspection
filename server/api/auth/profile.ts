@@ -18,6 +18,7 @@ import { createApiResponseSchema, SuccessResponseSchema } from '../../lib/valida
 import { resolvedCapabilitySchema } from '../../lib/validations/admin/compliance';
 import { withMcpMetadata } from '../../lib/route-metadata-standards';
 import { getDrizzle } from '../../lib/route-helpers';
+import sessionRoutes from './session';
 
 const skipSetupRoute = createRoute(withMcpMetadata({
     method: 'post',
@@ -302,6 +303,9 @@ const profileRoutes = createApiRouter()
         });
 
         return c.json({ success: true }, 200);
-    });
+    })
+    // Renewal signs a token, so it lives in its own module; mounted here because
+    // auth.ts is at its size cap.
+    .route('/', sessionRoutes);
 
 export default profileRoutes;
