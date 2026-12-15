@@ -163,6 +163,8 @@ export function useEditorPhotoUpload({
      */
     const submitPhotos = useCallback(
         async (files: File[], itemId: string, target: PendingPhotoTarget): Promise<void> => {
+            // Logged in the funnel so camera and library adds both reach the field log.
+            logFieldEvent("action", "photo_add");
             // N2+N4 — bake before submit (auto-orient + downscale + EXIF/GPS strip),
             // unless the user opted into original quality.
             const orig = originalQualityEnabled();
@@ -228,7 +230,6 @@ export function useEditorPhotoUpload({
             const all = Array.from(e.target.files ?? []);
             const itemId = pickerItemIdRef.current ?? state.activeItemId;
             if (all.length === 0 || !itemId) return;
-            logFieldEvent("action", "photo_add");
             // The cap is a Worker subrequest guard on the FETCHER path, where one
             // submission fans out one upstream call per file. Kept for the library
             // picker, which is the only way to hand over 20+ files at once.
