@@ -98,7 +98,7 @@ describe('offline photo ADD → pending entry → drain swaps to real key', () =
                 resolvePendingPhoto(doc, rec.findingKey, rec.pendingId, rec.kind, rec.photoKey, result),
         });
 
-        expect(summary).toEqual({ uploaded: 1, failed: 0 });
+        expect(summary).toEqual({ uploaded: 1, failed: 0, refused: 0 });
 
         // The entry is swapped to the real key with all pending markers cleared.
         const after = photos(doc);
@@ -282,7 +282,7 @@ describe('offline DEFECT photo ADD → pending entry → drain swaps to real key
                 resolvePendingDefectPhoto(doc, rec.findingKey, rec.defectTarget!, rec.pendingId, result.key!),
         });
 
-        expect(summary).toEqual({ uploaded: 1, failed: 0 });
+        expect(summary).toEqual({ uploaded: 1, failed: 0, refused: 0 });
         const after = defectPhotos(doc, 'd1');
         expect(after).toHaveLength(1);
         expect(after[0].key).toBe('r2/defect-key');
@@ -353,7 +353,7 @@ describe('offline DEFECT photo ADD → pending entry → drain swaps to real key
                 resolvePendingDefectPhoto(doc, rec.findingKey, rec.defectTarget!, rec.pendingId, result.key!),
         });
 
-        expect(summary).toEqual({ uploaded: 1, failed: 0 });
+        expect(summary).toEqual({ uploaded: 1, failed: 0, refused: 0 });
         expect(await listPendingMedia('insp-1')).toHaveLength(0);
     });
 });
