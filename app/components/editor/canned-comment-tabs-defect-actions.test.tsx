@@ -102,3 +102,20 @@ describe("CannedCommentTabs — the per-defect camera button", () => {
     expect(flag.nextElementSibling?.getAttribute("aria-label")).toBe("Take photo of Loose gutter");
   });
 });
+
+describe("CannedCommentTabs — tapping a defect's wording", () => {
+  it("opens the wording of a checked template defect for editing, and saves it on blur", () => {
+    const onCommentChange = vi.fn();
+    renderTabs({ onCommentChange });
+    fireEvent.click(screen.getByText("Gutter sags.", { selector: "button" }));
+    const box = screen.getByDisplayValue("Gutter sags.");
+    fireEvent.blur(box, { target: { value: "Gutter sags at the rear." } });
+    expect(onCommentChange).toHaveBeenCalledWith("defects", "d1", "Gutter sags at the rear.");
+  });
+
+  it("leaves an unchecked defect's wording as plain text", () => {
+    renderTabs();
+    expect(screen.queryByText("Flashing cracked.", { selector: "button" })).toBeNull();
+    expect(screen.getByText("Flashing cracked.")).toBeTruthy();
+  });
+});
