@@ -10,6 +10,8 @@ import type { useFindings } from "~/hooks/useFindings";
 import { removeDefectPhoto, revertDefectPhoto } from "~/lib/collab/defect-photo-binding";
 import { queueDerivative } from "~/lib/collab/queue-derivative";
 import type { PhotoEntry } from "../../server/lib/collab/results-doc.types";
+import { deletePendingMedia } from "~/lib/collab/media-pending-store";
+import { removePendingPhotoEntry } from "~/lib/collab/photo-destination";
 
 export type DefectPhotoTarget = { kind: "canned" | "custom"; id: string };
 
@@ -126,6 +128,12 @@ export function useDefectPhotoOps(ctx: {
       }
       const fk = resolveFindingKey(itemId, sectionId);
       if (!collabDoc || !fk) return;
+      // Still uploading or refused: no key yet, so the gallery key IS the pending id.
+      if (action === "delete" && photo.pending && !photo.originalKey) {
+        removePendingPhotoEntry(collabDoc, photo.key);
+        void deletePendingMedia(photo.key);
+        return;
+      }
       const key = photo.originalKey || photo.key;
       if (action === "revert") revertDefectPhoto(collabDoc, fk, target, key);
       if (action === "delete") removeDefectPhoto(collabDoc, fk, target, key);

@@ -41,6 +41,13 @@ export interface UploadResult {
     annotatedKey?: string;
 }
 
+/** The server refused the bytes for good: the drain marks the record and stops retrying it. */
+export class UploadRefusedError extends Error {
+    constructor(readonly reason: 'too_large' | 'refused') {
+        super(`upload refused: ${reason}`);
+    }
+}
+
 export interface MediaUploader {
     /**
      * Upload the blob for one record and return its real R2 key(s).
@@ -59,11 +66,14 @@ export interface DrainDeps {
      * and the next drain calls this again without uploading the bytes again.
      */
     onUploaded: (rec: PendingMediaRecord, result: UploadResult) => boolean | void;
+    /** Called once when the server refuses a record for good (see `UploadRefusedError`). */
+    onRefused?: (rec: PendingMediaRecord, reason: 'too_large' | 'refused') => void;
 }
 
 export interface DrainSummary {
     uploaded: number;
     failed:   number;
+    refused?: number;
 }
 
 // ─── In-flight guard ────────────────────────────────────────────────────────────
@@ -119,7 +129,7 @@ export async function enqueueMedia(rec: PendingMediaRecord): Promise<string> {
  * (the second returns `{ uploaded: 0, failed: 0 }`).
  */
 export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
-    const { inspectionId, uploader, onUploaded } = deps;
+    const { inspectionId, uploader, onUploaded, onRefused } = deps;
 
     if (draining.has(inspectionId)) {
         // Another drain owns this inspection's queue right now.
@@ -129,18 +139,34 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
 
     let uploaded = 0;
     let failed = 0;
+    let refused = 0;
     try {
         const pending = await listPendingMedia(inspectionId);
         for (const rec of pending) {
+            if (rec.refused) continue;
             let result = rec.uploaded;
             if (!result) {
                 try {
                     result = await uploader.upload(rec);
-                } catch {
-                    // Upload failed — leave the record queued for the next drain.
-                    failed += 1;
-                    continue;
+                } catch (err) {
+                    if (!(err instanceof UploadRefusedError)) {
+                        // Upload failed — leave the record queued for the next drain.
+                        failed += 1;
+                        continue;
+                    }
+                    onRefused?.(rec, err.reason);
+                    refused += 1;
+                    if (rec.kind === 'photo') {
+                        const latest = await getPendingMedia(rec.pendingId);
+                        if (latest) await putPendingMedia({ ...latest, refused: err.reason });
+                        continue;
+                    }
+                    // A crop or markup the server will not take is dropped, as if it
+                    // came back empty: the photo goes back to its saved version.
+                    result = {};
                 }
+                // Deleted while it uploaded: the inspector removed the photo.
+                if (!(await getPendingMedia(rec.pendingId))) continue;
             }
             // Upload succeeded — swap the doc entry, then drop the local blob.
             if (onUploaded(rec, result) === false) {
@@ -158,5 +184,5 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
         draining.delete(inspectionId);
     }
 
-    return { uploaded, failed };
+    return { uploaded, failed, refused };
 }

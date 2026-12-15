@@ -5,6 +5,7 @@
  * The HEIF rule mirrors `looksLikeHeif` in packages/field-ui (browser side, async on a Blob).
  */
 import { Errors } from '../errors';
+import { MAX_PHOTO_BYTES } from './limits';
 
 const HEAD_BYTES = 64;
 
@@ -45,8 +46,6 @@ function sniffPhotoType(b: Uint8Array): PhotoType | null {
     if (!brands || brands[0] === 'avif' || brands[0] === 'avis') return null; // AVIF lists mif1 as compatible
     return brands.some((brand) => HEIF_BRANDS.has(brand)) ? 'image/heic' : null;
 }
-
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 /**
  * Refuse a photo upload that is too big, empty, or not a raster image, and return the type its bytes show.

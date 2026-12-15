@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listPendingMedia } from "~/lib/collab/media-pending-store";
+import { waitingToUpload } from "~/lib/collab/waiting-to-upload";
 
 /** Poll interval while photos are queued. Slow on purpose: the readouts are
  *  reassurance, not a progress bar, and this runs on a phone. */
@@ -30,7 +31,7 @@ export function useSyncSignals(inspectionId: string): { online: boolean; pending
         let alive = true;
         const read = (): void => {
             void listPendingMedia(inspectionId).then((rows) => {
-                if (alive) setPending(rows.length);
+                if (alive) setPending(waitingToUpload(rows).length);
             });
         };
         read();

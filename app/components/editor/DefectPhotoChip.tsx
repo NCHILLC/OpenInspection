@@ -1,4 +1,5 @@
 import { PendingPhotoDot } from "~/components/media-studio/PendingPhotoDot";
+import { PendingTileBadge } from "~/components/media-studio/PendingTileBadge";
 import { Icon } from "@core/shared-ui";
 import { resolvePhotoDisplayKey } from "~/components/media-studio/photo-display-key";
 import { m } from "~/paraglide/messages";
@@ -21,7 +22,7 @@ const defectRowChrome =
  *  h-11 is the 44px touch floor (field eval P1 — these measured 24-28px). */
 export const defectRowButtonClass = `${defectRowChrome} h-11`;
 
-type DefectChipPhoto = { key: string; annotatedKey?: string; croppedKey?: string; pendingId?: string };
+type DefectChipPhoto = { key: string; annotatedKey?: string; croppedKey?: string; pendingId?: string; uploadRefused?: "too_large" | "refused" };
 
 /**
  * Builds the per-defect "Photos" control shared by canned and custom rows —
@@ -104,7 +105,7 @@ export function makeDefectPhotoChip(
                             className="relative w-8 h-8 rounded overflow-hidden border border-ih-border-strong flex-shrink-0"
                         >
                             {(resolvePhotoDisplayKey(p) || (p.pendingId && pendingPhotoUrl?.(p.pendingId))) && <img src={(p.pendingId && pendingPhotoUrl?.(p.pendingId)) || photoUrl(resolvePhotoDisplayKey(p))} alt="" className="w-full h-full object-cover" loading="lazy" />}
-                            {p.pendingId && <PendingPhotoDot />}
+                            {p.uploadRefused ? <PendingTileBadge index={i} refused={p.uploadRefused} /> : p.pendingId && <PendingPhotoDot />}
                         </button>
                     ))}
                     <button

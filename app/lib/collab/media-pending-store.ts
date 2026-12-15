@@ -62,6 +62,8 @@ export interface PendingMediaRecord {
      * could take the result yet. The next drain links it without uploading again.
      */
     uploaded?:    { key?: string; croppedKey?: string; annotatedKey?: string };
+    /** The server refused the bytes; retrying cannot help, so the drain skips it until it is deleted. */
+    refused?:     'too_large' | 'refused';
 }
 
 // ─── IndexedDB open helper ────────────────────────────────────────────────────

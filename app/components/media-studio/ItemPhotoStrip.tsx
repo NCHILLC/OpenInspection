@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
 import { Button } from "@core/shared-ui";
 import { PendingPhotoDot, PendingPhotoLegend } from "./PendingPhotoDot";
+import { PendingTileBadge } from "./PendingTileBadge";
 import { PhonePhotoReview } from "./PhonePhotoReview";
 import { resolvePhotoDisplayKey } from "./photo-display-key";
 import { useIsMobile } from "~/hooks/useBreakpoint";
@@ -26,6 +27,8 @@ export interface StripPhoto {
   pendingId?: string;
   /** #181 PR-G — which offline op produced this pending entry. */
   pendingKind?: "photo" | "crop" | "annotate";
+  /** The server refused the upload: shown on the tile instead of "Uploading". */
+  uploadRefused?: "too_large" | "refused";
 }
 
 /** Plan 7 — format a duration in seconds as m:ss (e.g. 75 → "1:15"). */
@@ -339,12 +342,7 @@ export function ItemPhotoStrip({
                       className="flex w-full h-full items-center justify-center bg-ih-bg-muted"
                     />
                   )}
-                  <span
-                    data-testid={`pending-badge-${i}`}
-                    className="absolute inset-x-0 bottom-0 bg-ih-watch-bg text-ih-watch-fg text-[8px] font-bold text-center py-0.5 uppercase tracking-wide"
-                  >
-                    {m.media_strip_uploading()}
-                  </span>
+                  <PendingTileBadge index={i} refused={p.uploadRefused} />
                 </>
               ) : (
                 <img
