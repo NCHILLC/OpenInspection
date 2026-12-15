@@ -15,7 +15,7 @@ import {
   DEFECT_DEADLINE_LABELS,
   DEFECT_TIMEFRAME_LABELS,
 } from "../../lib/defect-fields";
-import type { CustomDefect, CustomDefectCategory } from "../../lib/custom-defects";
+import type { CustomDefect, CustomDefectCategory, CustomDefectPatch } from "../../lib/custom-defects";
 import type { DefectTrade } from "../../lib/defect-fields";
 import type { ExtraTab } from "./PhoneItemParts";
 import { PhoneDefectSearch } from "./PhoneDefectSearch";
@@ -80,7 +80,7 @@ export interface CannedCommentTabsProps {
   /** Opens the in-app camera aimed at one defect, skipping the add-media chooser. */
   onDefectCamera?: (target: { kind: "canned" | "custom"; id: string }, name: string) => void;
   /** Writes a custom defect's location (a copy needs its own). */
-  onCustomDefectFields?: (customId: string, patch: { location: string | null }) => void;
+  onCustomDefectFields?: (customId: string, patch: CustomDefectPatch) => void;
   missingFields?: Map<string, { location: boolean; trade: boolean }>;
   requiredDefectFields?: { location: boolean; trade: boolean };
 
@@ -199,7 +199,7 @@ export function CannedCommentTabs(props: CannedCommentTabsProps) {
   const customRow = (cd: (typeof customDefects)[number]) => (
     <CustomDefectRow key={cd.id} defect={cd} categoryColor={categoryColor} onToggle={onToggleCustomDefect} defectPhotoChip={defectPhotoChip}
       onCamera={onDefectCamera} locationSuggestions={locationSuggestions ?? []} focusOnMount={cd.id === newCopyId}
-      onLocation={onCustomDefectFields ? (id, location) => onCustomDefectFields(id, { location }) : undefined} />
+      onFields={onCustomDefectFields} categories={customCategories} />
   );
 
   return (
