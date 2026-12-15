@@ -8,7 +8,7 @@
 export const SESSION_IDLE_SECONDS = 60 * 60 * 24;
 
 /** No renewal reaches past this long after the real sign-in. */
-export const SESSION_MAX_SECONDS = 60 * 60 * 24 * 14;
+const SESSION_MAX_SECONDS = 60 * 60 * 24 * 14;
 
 /** A token younger than this is not re-signed: renewal is cheap, not free. */
 export const RENEW_AFTER_SECONDS = 60 * 5;

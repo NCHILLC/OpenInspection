@@ -6,8 +6,8 @@
   ],
   "globalMiddlewareUse": 12,
   "fanOutTotals": {
-    "files": 143,
-    "dollarMethods": 559,
+    "files": 144,
+    "dollarMethods": 560,
     "apiWorker": 9
   },
   "fanOut": {
@@ -428,6 +428,10 @@
       "apiWorker": 0
     },
     "app/routes/resources/schedule-conflicts.ts": {
+      "dollarMethods": 1,
+      "apiWorker": 0
+    },
+    "app/routes/resources/session-renew.ts": {
       "dollarMethods": 1,
       "apiWorker": 0
     },
