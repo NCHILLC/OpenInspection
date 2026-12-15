@@ -13,6 +13,7 @@ import { AnnotationToolbar, type ToolId } from "./AnnotationToolbar";
 import { AnnotatorTopBar } from "./AnnotatorTopBar";
 import { AnnotatorPlaceholder } from "./AnnotatorPlaceholder";
 import { usePhotoSource } from "./usePhotoSource";
+import { UPLOAD_JPEG_QUALITY, UPLOAD_MAX_LONG_EDGE } from "./preprocessImage";
 import { m } from "~/paraglide/messages";
 
 interface PhotoAnnotatorProps {
@@ -258,26 +259,25 @@ export function PhotoAnnotator({
   const zoomReset = useCallback(() => setZoom(1), []);
 
   /* -------------------------------------------------------------- */
-  /* Save — export stage to PNG at NATURAL resolution                */
+  /* Save — export the stage as a JPEG, sized like any other upload  */
   /* -------------------------------------------------------------- */
   const handleSave = useCallback(async () => {
     const stage = stageRef.current;
     if (!stage) return;
-    // pixelRatio 1/scale maps the scaled-down display stage back to natural px.
-    // konva@10 toBlob returns a Promise (callback optional).
+    // 1/scale is natural px. JPEG at the upload size: a full PNG ran to 20 MB, which the server refuses.
+    const shrink = Math.min(1, UPLOAD_MAX_LONG_EDGE / Math.max(natural.w, natural.h));
+    const out = { pixelRatio: shrink / scale, mimeType: "image/jpeg", quality: UPLOAD_JPEG_QUALITY };
     let blob: Blob | null;
     try {
-      blob = (await stage.toBlob({ pixelRatio: 1 / scale, mimeType: "image/png" })) as Blob | null;
+      blob = (await stage.toBlob(out)) as Blob | null;
     } catch {
       // Fallback for environments where toBlob is unavailable on the Stage.
-      const canvas = stage.toCanvas({ pixelRatio: 1 / scale });
-      blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), "image/png"),
-      );
+      const canvas = stage.toCanvas({ pixelRatio: out.pixelRatio });
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, out.mimeType, out.quality));
     }
     if (!blob) return;
     onSave({ blob, nodesJson: serializeAnnotations(annotations), caption });
-  }, [annotations, caption, scale, onSave]);
+  }, [annotations, caption, scale, natural, onSave]);
 
   /* -------------------------------------------------------------- */
   /* Render                                                          */

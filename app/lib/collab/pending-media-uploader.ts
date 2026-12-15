@@ -12,9 +12,10 @@ export function buildPendingMediaUploader(inspectionId: string, doc: Y.Doc): Med
             if (!live) throw new Error('pending photo no longer present');
             const fd = new FormData();
             const isAnnotation = rec.kind === 'annotate';
-            fd.append('file', new File([rec.blob], isAnnotation ? 'annotated.png' : 'photo.jpg', {
-                type: rec.blob.type || (isAnnotation ? 'image/png' : 'image/jpeg'),
-            }));
+            // The server names the stored file after this one. Markup queued by an older build is a PNG.
+            const type = rec.blob.type || 'image/jpeg';
+            const name = !isAnnotation ? 'photo.jpg' : type === 'image/png' ? 'annotated.png' : 'annotated.jpg';
+            fd.append('file', new File([rec.blob], name, { type }));
             fd.append('itemId', live.findingKey.split(':').at(-1) ?? '');
             const res = await fetch(`/api/inspections/${inspectionId}/upload`, {
                 method: 'POST', credentials: 'include', body: fd,

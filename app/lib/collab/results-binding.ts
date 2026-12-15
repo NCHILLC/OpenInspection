@@ -14,7 +14,6 @@ import {
     setItemAttribute as docSetItemAttribute,
     appendPhoto as docAppendPhoto,
     pushPendingPhoto as docPushPendingPhoto,
-    updatePhoto as docUpdatePhoto,
     removePhoto as docRemovePhoto,
     revertPhoto as docRevertPhoto,
     replacePhoto as docReplacePhoto,
@@ -272,43 +271,6 @@ export function revertPhoto(
 }
 
 /**
- * #181 — mirror a server crop bake into the doc. Builds the post-crop entry
- * from the photo's CURRENT fields MINUS any annotation (sequential-layering
- * rule: a re-crop discards the prior annotation, whose coords were in the OLD
- * cropped-pixel space), then sets the new `croppedKey` + `crop` and replaces the
- * entry in place. `baseEntry` is the photo's current entry so non-annotation
- * fields (mediaType / provider / streamUid / …) survive the crop.
- */
-export function setPhotoCrop(
-    doc: Y.Doc,
-    findingKey: string,
-    key: string,
-    croppedKey: string,
-    crop: PhotoEntry['crop'],
-    baseEntry: PhotoEntry,
-): void {
-    // Strip the annotation fields from the base, then re-pin key + crop result.
-    const { annotatedKey: _a, annotationsJson: _j, ...keep } = baseEntry;
-    void _a; void _j;
-    const next: PhotoEntry = { ...keep, key, croppedKey, crop };
-    docReplacePhoto(doc, findingKey, key, next);
-}
-
-/**
- * #181 — mirror a server annotation bake into the doc. Annotation is additive
- * (it never clears the crop), so a merge patch via `updatePhoto` is correct.
- */
-export function setPhotoAnnotation(
-    doc: Y.Doc,
-    findingKey: string,
-    key: string,
-    annotatedKey: string,
-    annotationsJson: string,
-): void {
-    docUpdatePhoto(doc, findingKey, key, { annotatedKey, annotationsJson });
-}
-
-/**
  * #181 PR-G — append a brand-new offline photo as a PENDING doc entry.
  *
  * The binary is only in the local media-pending store (not yet on R2), so the
@@ -342,7 +304,7 @@ export function appendPendingPhoto(
  * preview the local derivative. On drain the real `croppedKey` / `annotatedKey`
  * is set and the pending fields are cleared via `resolvePendingPhoto`.
  *
- * Implemented as a replace-in-place (mirror of `setPhotoCrop`/`replacePhoto`)
+ * Implemented as a replace-in-place (mirror of `replacePhoto`)
  * because Y.Map field-delete is not supported by `assignFields`; we build the
  * fresh entry from the photo's CURRENT fields plus the pending markers.
  */

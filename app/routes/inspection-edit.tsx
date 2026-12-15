@@ -791,11 +791,12 @@ export default function InspectionEditPage() {
   setPhotoStudioIndex,
   setPhotoStudioTotal,
   setPhotoStudioOpen,
+  drain: mediaDrain,
  });
 
  // Defect-photo view + annotate + crop (separate from usePhotoOps — see hook doc).
  const defectPhotoOps = useDefectPhotoOps({ pendingPhotoUrl,
-  state, findings, collabDoc: collab?.doc ?? null, activeUnitId, setRecropWarn,
+  state, findings, collabDoc: collab?.doc ?? null, activeUnitId, setRecropWarn, drain: mediaDrain,
  });
 
  /* Mobile shell state */
@@ -1674,8 +1675,8 @@ export default function InspectionEditPage() {
   const itemId = state.activeItemId ?? state.cameraItemId;
   if (itemId && photoStudioIndex != null) {
    const sectionId = state.currentSection?.id;
-   // #181 — the Y.Doc owns results.data: bake the annotation PNG to R2 + mirror
-   // the returned annotatedKey into the doc (offline refuses with a toast).
+   // #181 — the Y.Doc owns results.data: bake the annotation JPEG to R2 + mirror
+   // the returned annotatedKey into the doc, through the media queue.
    // performPhotoAnnotationSave returns false only in the brief pre-connect
    // window before the doc is live; fall back to the online annotate relay then.
    if (!performPhotoAnnotationSave({ itemId, photoIndex: photoStudioIndex, sectionId }, blob, nodesJson)) {
@@ -1685,7 +1686,7 @@ export default function InspectionEditPage() {
     fd.append("photoIndex", String(photoStudioIndex));
     fd.append("nodes", nodesJson);
     if (sectionId) fd.append("sectionId", sectionId);
-    fd.append("image", new File([blob], "annotated.png", { type: "image/png" }));
+    fd.append("image", new File([blob], "annotated.jpg", { type: "image/jpeg" }));
     coverFetcher.submit(fd, { method: "post", encType: "multipart/form-data" });
    }
   }

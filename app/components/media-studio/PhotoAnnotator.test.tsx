@@ -27,7 +27,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { PhotoAnnotator } from "./PhotoAnnotator";
 
-vi.mock("react-konva", () => import("./react-konva.ssr-stub"));
+// The stub, plus a Stage that can be exported. The fake encoder sizes its blob
+// like a camera photo: about 1.7 bytes a pixel as PNG, 0.5 as JPEG.
+vi.mock("react-konva", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  const stub = await import("./react-konva.ssr-stub");
+  const Stage = forwardRef(function FakeStage(p: { width: number; height: number }, ref) {
+    useImperativeHandle(ref, () => ({
+      toBlob: async (o: { pixelRatio: number; mimeType: string }) => {
+        const pixels = Math.round(p.width * o.pixelRatio) * Math.round(p.height * o.pixelRatio);
+        return new Blob([new Uint8Array(Math.round(pixels * (o.mimeType === "image/png" ? 1.7 : 0.5)))], { type: o.mimeType });
+      },
+    }), [p.width, p.height]);
+    return null;
+  });
+  return { ...stub, Stage };
+});
 
 /** Every `new window.Image()` the component builds, in construction order. */
 interface FakeImage {
@@ -181,5 +196,26 @@ describe("PhotoAnnotator header (S08)", () => {
   it("keeps Save in the header", () => {
     render(<PhotoAnnotator open photoUrl="/p/a.jpg" target="item" photoIndex={0} onSave={NOOP} onClose={NOOP} />);
     expect(screen.getByRole("button", { name: "Save" }).textContent).toBe("Save");
+  });
+});
+
+describe("PhotoAnnotator save", () => {
+  it("saves a large marked-up photo as a JPEG under the upload cap", async () => {
+    const onSave = vi.fn();
+    render(<PhotoAnnotator open photoUrl="/p/a.jpg" onSave={onSave} onClose={NOOP} />);
+    const img = await latestImage();
+    img.naturalWidth = 4032;
+    img.naturalHeight = 3024;
+    await act(async () => {
+      img.onload?.();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    const { blob } = onSave.mock.calls[0][0] as { blob: Blob };
+    expect(blob.type).toBe("image/jpeg");
+    expect(blob.size).toBeLessThan(10 * 1024 * 1024); // MAX_PHOTO_BYTES, server/lib/media/sniff.ts
+    expect(blob.size).toBeLessThanOrEqual(2560 * 1920 * 0.5 + 2560); // long edge scaled to the upload size
   });
 });

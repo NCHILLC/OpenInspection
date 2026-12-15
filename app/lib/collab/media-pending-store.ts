@@ -47,7 +47,7 @@ export interface PendingMediaRecord {
      */
     defectTarget?: { kind: 'canned' | 'custom'; id: string };
     kind:         PendingMediaKind;
-    /** The client-produced bytes (photo / cropped jpeg / annotated png). */
+    /** The client-produced bytes (photo / cropped jpeg / annotated jpeg). */
     blob:         Blob;
     /** crop / annotate: the original photo `key` being derived from. */
     photoKey?:    string;
