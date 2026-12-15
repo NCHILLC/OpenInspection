@@ -17649,6 +17649,20 @@
     "description": "Removes an item from the caller's repair request. Creator-auth enforced."
   },
   {
+    "operationId": "renewSession",
+    "method": "POST",
+    "pathTemplate": "/api/auth/session/renew",
+    "scopes": [],
+    "tag": "auth",
+    "tier": "excluded",
+    "inputSchema": {
+      "parameters": [],
+      "body": null
+    },
+    "summary": "Renew the current staff session",
+    "description": "Extends the signed-in staff session to a day from now, never past two weeks after the original sign-in. A token renewed in the last few minutes is left as it is."
+  },
+  {
     "operationId": "reorderContractorTypes",
     "method": "POST",
     "pathTemplate": "/api/contractor-types/reorder",

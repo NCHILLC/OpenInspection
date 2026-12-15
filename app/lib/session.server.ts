@@ -136,15 +136,20 @@ export async function getToken(context: LoadContext, request: Request): Promise<
  * read counts as expired, so an unreadable value can never be passed on.
  */
 export function isTokenExpired(token: string, nowMs: number): boolean {
+  const exp = tokenExpiry(token);
+  return exp === null || exp * 1000 <= nowMs;
+}
+
+/** The token's `exp` in epoch seconds, read (not verified), or null when unreadable. */
+function tokenExpiry(token: string): number | null {
   const payload = token.split(".")[1];
-  if (!payload) return true;
+  if (!payload) return null;
   try {
     const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
     const exp = (JSON.parse(json) as { exp?: unknown }).exp;
-    if (typeof exp !== "number") return true;
-    return exp * 1000 <= nowMs;
+    return typeof exp === "number" ? exp : null;
   } catch {
-    return true;
+    return null;
   }
 }
 
@@ -199,14 +204,16 @@ export async function requireToken(context: LoadContext, request: Request): Prom
  *
  * Attributes mirror the API's own `authCookieOptions()` exactly — one credential
  * with one set of rules, whichever tier writes it. Max-Age tracks the JWT's own
- * 24h life so the cookie cannot outlive the token inside it.
+ * remaining life (a day at sign-in, less near the two-week cap on a renewal)
+ * so the cookie cannot outlive the token inside it.
  *
  * Note `Secure`: the `__Host-` prefix requires it, so a plain-http origin (local
  * `wrangler dev`) will refuse this cookie. Browser-direct API calls therefore
  * still need https locally — a tunnel, or a TLS terminator.
  */
 export function browserJwtCookie(token: string): string {
-  const maxAge = 60 * 60 * 24;
+  const exp = tokenExpiry(token);
+  const maxAge = exp === null ? 60 * 60 * 24 : Math.max(0, exp - Math.floor(Date.now() / 1000));
   return `__Host-inspector_token=${token}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Strict`;
 }
 
@@ -215,13 +222,22 @@ export async function createSessionWithToken(
   token: string,
   redirectTo: string,
 ) {
+  return redirect(redirectTo, { headers: await sessionCookieHeaders(context, token) });
+}
+
+/**
+ * Both cookies that carry a session token: the React Router `__session` that
+ * loaders read, and the raw JWT cookie browser-direct calls send. Written
+ * together at sign-in and at every renewal so they never disagree.
+ */
+export async function sessionCookieHeaders(context: LoadContext, token: string): Promise<Headers> {
   const storage = await getStorage(context);
   const session = await storage.getSession();
   session.set("token", token);
   const headers = new Headers();
   headers.append("Set-Cookie", await storage.commitSession(session));
   headers.append("Set-Cookie", browserJwtCookie(token));
-  return redirect(redirectTo, { headers });
+  return headers;
 }
 
 export async function destroyUserSession(context: LoadContext, request: Request) {

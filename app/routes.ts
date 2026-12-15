@@ -128,6 +128,8 @@ export default [
   route("resources/entity-audit", "routes/resources/entity-audit.tsx"),
   // C3 — the agent bell's writes (its reads ride the agent-layout loader).
   route("resources/staff-notices", "routes/resources/staff-notices.tsx"),
+  // Keeps a staff session alive while a signed-in page is open (useSessionRenewal).
+  route("resources/session-renew", "routes/resources/session-renew.ts"),
   route("resources/inspection-communication", "routes/resources/inspection-communication.tsx"),
   route("resources/isn-card", "routes/resources/isn-card.tsx"),
   route("resources/isn-mappings", "routes/resources/isn-mappings.tsx"),
