@@ -8,9 +8,9 @@
  * file. This is the rest of the per-photo
  * lifecycle (view + annotate, Task: defect photos view+annotate), split out
  * because results-binding.ts is at its file-size cap. Mirrors the item-photo
- * equivalents in results-binding.ts (setPhotoCrop / setPhotoAnnotation /
- * removePhoto / revertPhoto) but resolves into a defect's sub-array instead
- * of the finding's own `photos[]`.
+ * equivalents in results-binding.ts (markPhotoPending / removePhoto /
+ * revertPhoto) but resolves into a defect's sub-array instead of the finding's
+ * own `photos[]`.
  */
 
 import type * as Y from 'yjs';
@@ -46,34 +46,26 @@ function patchDefectPhotos(
     }
 }
 
-/** Mirror a server crop bake into a defect's photos[]. Sequential layering:
- *  drops any prior annotation (its coords were in the OLD cropped space). */
-export function setDefectPhotoCrop(
+/**
+ * Defect-row mirror of `markPhotoPending`: keep the base key and mark its crop or
+ * markup as still uploading. Sequential layering: a re-crop drops any prior
+ * annotation (its coords were in the OLD cropped space).
+ */
+export function markDefectPhotoPending(
     doc: Y.Doc,
     findingKey: string,
     ref: DefectRef,
     key: string,
-    croppedKey: string,
-    crop: PhotoEntry['crop'],
-    baseEntry: PhotoEntry,
+    pendingId: string,
+    kind: 'crop' | 'annotate',
+    extra: { crop?: PhotoEntry['crop']; annotationsJson?: string },
 ): void {
-    const { annotatedKey: _a, annotationsJson: _j, ...keep } = baseEntry;
-    void _a; void _j;
-    const next: RawPhoto = { ...keep, key, croppedKey, crop };
-    patchDefectPhotos(doc, findingKey, ref, (photos) => photos.map((p) => (p.key === key ? next : p)));
-}
-
-/** Mirror a server annotation bake into a defect's photos[]. Additive — never clears the crop. */
-export function setDefectPhotoAnnotation(
-    doc: Y.Doc,
-    findingKey: string,
-    ref: DefectRef,
-    key: string,
-    annotatedKey: string,
-    annotationsJson: string,
-): void {
-    patchDefectPhotos(doc, findingKey, ref, (photos) =>
-        photos.map((p) => (p.key === key ? { ...p, annotatedKey, annotationsJson } : p)));
+    patchDefectPhotos(doc, findingKey, ref, (photos) => photos.map((p) => {
+        if (p.key !== key) return p;
+        const { annotatedKey: _a, annotationsJson: _j, ...uncropped } = p;
+        void _a; void _j;
+        return { ...(kind === 'crop' ? uncropped : p), ...extra, pendingId, pendingKind: kind };
+    }));
 }
 
 /** Detach (delete) a photo from a defect's photos[], by original key. */

@@ -38,6 +38,10 @@ The Dec 3 list, checked against this fork's code: item 5 (`5dfc3cac`, `0966a08a`
 - **Never take:** the migration squash `2ca15b26`.
 - **Skipped:** upstream's CI, releases, dependency bumps the fork already has, self-host deploy workflow, and the rebuilt `field-ui` phone screens (#488 to #494).
 
+## Photo markup and crop saves go through the queue; markup is a JPEG — 2026-12-14
+
+`git log main..upstream/main` on the annotator, the photo hooks and by keyword has no fix. Deviation: with a collab document, a crop or markup save (item or defect photo) is queued like a new photo (`app/lib/collab/queue-derivative.ts`) instead of POSTed to `/photos/{i}/crop` and `/annotation`, so a weak signal no longer loses it. The annotator exports JPEG with the long edge at the upload size instead of a full-size PNG. This replaces the known ceiling below that a crop or markup refused at a lapsed sign-in is not queued.
+
 ## Editing while waiting for the first sync — 2026-12-14 (#143)
 
 Upstream still returns zero for a batch rating while the document loads. This fork queues a rating for each selected item in its original unit, and Clone last works the same way. The editor also shows every queued write immediately and restores it on reload: `echoQueuedWrite` runs the write on a throwaway document holding only that finding, so what shows is what the replay saves. This keeps a field from resetting between keystrokes and a reopened defect from overwriting a chosen severity with the template default. `loadResultsProjection` also keys photos still uploading by `pendingId`, since their empty `key` merged them into one.
