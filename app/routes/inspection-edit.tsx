@@ -46,6 +46,7 @@ import { TagChipRow, type TagPin } from "~/components/editor/TagChipRow";
 import { SideRail } from "~/components/editor/SideRail";
 import { SpeedMode } from "~/components/editor/SpeedMode";
 import { FooterBar } from "~/components/editor/FooterBar";
+import { SessionExpiredScreen } from "~/components/editor/SessionExpiredScreen";
 import { BatchActionBar } from "~/components/editor/BatchActionBar";
 import { capturePriorRatings } from "~/lib/editor/batch-undo";
 import { reorderItemBySwap } from "~/lib/editor/reorder-by-swap";
@@ -1639,6 +1640,7 @@ export default function InspectionEditPage() {
  const mediaOverlaysEl = (
  <>
  {addMediaOverlaysEl}
+ {presence.status === "expired" && <SessionExpiredScreen />}
  {/* In-app capture screen — stays open across shots; every frame is queued
   * as it is taken. Falls back to the OS camera input if the browser refuses
   * getUserMedia, so a refusal never leaves the inspector without a camera. */}

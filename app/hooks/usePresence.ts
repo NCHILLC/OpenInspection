@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { isOffline } from "~/lib/network-failure";
+import { UNAUTHORIZED_EVENT } from "~/lib/session-lapse";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -25,6 +26,7 @@ export type PresenceStatus = "connecting" | "connected" | "reconnecting" | "expi
 
 const HEARTBEAT_MS = 30_000;
 const MAX_BACKOFF = 30_000;
+const CONFIRM_RETRY_MS = 2_000;
 
 /* ------------------------------------------------------------------ */
 /*  Hook                                                               */
@@ -120,7 +122,8 @@ export function usePresence(options: {
         if (!opened && !closedRef.current && !isOffline()) {
           void fetch("/api/auth/me").then(
             (res) => {
-              expiredRef.current = res.status === 401;
+              // An error answers nothing: it must not take the screen back down.
+              if (res.status === 401 || res.ok) expiredRef.current = res.status === 401;
               if (!closedRef.current && wsRef.current?.readyState !== WebSocket.OPEN) setStatus(downStatus());
             },
             () => { /* unreachable: a network problem, not a session one */ },
@@ -188,6 +191,34 @@ export function usePresence(options: {
       close();
     };
   }, [enabled, inspectionId]);
+
+  // An upload refused with a 401 says the session is gone even while the
+  // socket, let in earlier, stays open. Confirmed before it is believed, and
+  // asked again when the answer says neither: nothing else would ask.
+  useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const confirm = (retriesLeft: number) => {
+      const again = () => {
+        if (retriesLeft > 0 && !closedRef.current) retry = setTimeout(() => confirm(retriesLeft - 1), CONFIRM_RETRY_MS);
+      };
+      void fetch("/api/auth/me").then((res) => {
+        if (closedRef.current) return;
+        if (res.status === 401) {
+          expiredRef.current = true;
+          setStatus("expired");
+        } else if (!res.ok) again();
+      }, again);
+    };
+    const onRefused = () => {
+      clearTimeout(retry);
+      confirm(2);
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onRefused);
+    return () => {
+      clearTimeout(retry);
+      window.removeEventListener(UNAUTHORIZED_EVENT, onRefused);
+    };
+  }, []);
 
   // Update focus when active item changes (caller passes this in)
   // This is exposed so the route can call setFocus(activeItemId)

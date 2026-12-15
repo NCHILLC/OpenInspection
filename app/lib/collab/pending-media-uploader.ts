@@ -1,4 +1,5 @@
 import type * as Y from 'yjs';
+import { noteUnauthorized } from '~/lib/session-lapse';
 import type { MediaUploader } from './media-upload-queue';
 import { pendingPhotoAddress } from './photo-destination';
 
@@ -18,6 +19,7 @@ export function buildPendingMediaUploader(inspectionId: string, doc: Y.Doc): Med
             const res = await fetch(`/api/inspections/${inspectionId}/upload`, {
                 method: 'POST', credentials: 'include', body: fd,
             });
+            noteUnauthorized(res);
             if (!res.ok) throw new Error(`upload failed: ${res.status}`);
             const body = await res.json() as { data?: { key?: string } };
             const key = body.data?.key;

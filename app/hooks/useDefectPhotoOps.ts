@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { noteUnauthorized } from "~/lib/session-lapse";
 import type * as Y from "yjs";
 import { resolvePhotoDisplayKey } from "~/components/media-studio/photo-display-key";
 import type { MediaAction } from "~/components/media-studio/MediaViewer";
@@ -159,6 +160,7 @@ export function useDefectPhotoOps(ctx: {
           `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/crop`,
           { method: "POST", credentials: "include", body: fd },
         );
+        noteUnauthorized(res);
         const body = (await res.json().catch(() => null)) as { data?: { croppedKey?: string } } | null;
         const croppedKey = body?.data?.croppedKey;
         if (current && croppedKey) setDefectPhotoCrop(collabDoc, fk, target, current.key, croppedKey, cropTransform, current);
@@ -200,6 +202,7 @@ export function useDefectPhotoOps(ctx: {
           `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/annotation`,
           { method: "POST", credentials: "include", body: fd },
         );
+        noteUnauthorized(res);
         const body = (await res.json().catch(() => null)) as { data?: { annotatedKey?: string } } | null;
         const annotatedKey = body?.data?.annotatedKey;
         if (originalKey && annotatedKey) setDefectPhotoAnnotation(collabDoc, fk, target, originalKey, annotatedKey, nodesJson);
