@@ -189,18 +189,18 @@ export function ItemPhotoStrip({
   return (
     <div>
       {showSelectToggle && (
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           {selecting ? (
             <>
               <Button variant="ghost" size="sm" onClick={exitSelect}>
                 {m.common_cancel()}
               </Button>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
                 {onBulkMove && moveTargets && moveTargets.length > 0 && (
-                  <label className="flex items-center gap-1 text-[12px] font-bold text-ih-fg-2">
+                  <label className="flex min-w-0 items-center gap-1 text-[12px] font-bold text-ih-fg-2">
                     {m.media_strip_move_to()}
                     <select
-                      className="h-8 rounded-lg border border-ih-border bg-ih-bg-card px-2 text-[12px] disabled:opacity-40"
+                      className="h-8 min-w-0 max-w-[10rem] truncate rounded-lg border border-ih-border bg-ih-bg-card px-2 text-[12px] disabled:opacity-40"
                       defaultValue=""
                       disabled={sel.size === 0}
                       onChange={(e) => {
