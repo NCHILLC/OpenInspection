@@ -13,13 +13,13 @@ import { m } from "~/paraglide/messages";
  * The padding with its equal negative margin makes the tap target at least
  * 44px tall (an 18px line plus 2 x 14px) without moving the 24px pill it sits in.
  */
-export function SignInAgainLink({ children }: { children: ReactNode }) {
+export function SignInAgainLink({ children, className = "underline py-3.5 -my-3.5" }: { children: ReactNode; className?: string }) {
     const { pathname, search } = useLocation();
     return (
         <a
             href={`/login?returnTo=${encodeURIComponent(pathname + search)}`}
             title={m.editor_session_expired()}
-            className="underline py-3.5 -my-3.5"
+            className={className}
         >
             {children}
         </a>

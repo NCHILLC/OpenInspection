@@ -1,4 +1,5 @@
 import { prepareDefectPhotoMove } from "~/components/editor/defect-photo-move-targets";
+import { noteUnauthorized } from "~/lib/session-lapse";
 import type { ItemTabs } from "~/components/editor-shared/item-tab-projections";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import type * as Y from "yjs";
@@ -544,6 +545,7 @@ export function usePhotoOps(ctx: {
           `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/crop`,
           { method: "POST", credentials: "include", body: fd },
         );
+        noteUnauthorized(res);
         const body = (await res.json().catch(() => null)) as { data?: { croppedKey?: string } } | null;
         const croppedKey = body?.data?.croppedKey;
         if (collabDoc && fk && originalKey && croppedKey) {
@@ -613,6 +615,7 @@ export function usePhotoOps(ctx: {
           `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/annotation`,
           { method: "POST", credentials: "include", body: fd },
         );
+        noteUnauthorized(res);
         const body = (await res.json().catch(() => null)) as { data?: { annotatedKey?: string } } | null;
         const annotatedKey = body?.data?.annotatedKey;
         if (fk && originalKey && annotatedKey) {
