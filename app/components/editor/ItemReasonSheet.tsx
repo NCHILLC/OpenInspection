@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { LimitationsPanel } from "../editor-shared/LimitationsPanel";
 import { MobileBottomDrawer } from "~/components/MobileBottomDrawer";
 import type { CustomLimitation } from "~/lib/limitations";
@@ -21,35 +21,27 @@ export function ItemReasonSheet({
   onAdd,
   onToggle,
 }: ItemReasonSheetProps) {
+  // Closed until tapped: the sheet used to pop up by itself on Not Inspected (first real inspection, 2026-12-14).
   const [open, setOpen] = useState(false);
-  const prevRequiredRef = useRef(required);
 
   const recorded = entries.some((e) => e.included !== false);
   const needsReason = required && !recorded;
-
-  useEffect(() => {
-    if (!phone) {
-      prevRequiredRef.current = required;
-      return;
-    }
-    if (!prevRequiredRef.current && required && !recorded) {
-      setOpen(true);
-    }
-    prevRequiredRef.current = required;
-  }, [required, phone, recorded]);
 
   if (!required && entries.length === 0) {
     return null;
   }
 
   if (!phone || !needsReason) {
+    const panel = <LimitationsPanel entries={entries} required={required} onAdd={onAdd} onToggle={onToggle} />;
+    if (!phone) return panel;
+    // On a phone the recorded limitations fold into one line the inspector opens when he needs them.
     return (
-      <LimitationsPanel
-        entries={entries}
-        required={required}
-        onAdd={onAdd}
-        onToggle={onToggle}
-      />
+      <details data-testid="limitations-fold" className="rounded-lg border border-ih-border">
+        <summary className="min-h-11 flex items-center px-3 text-[15px] font-bold text-ih-fg-2 cursor-pointer">
+          {m.editor_item_tab_limitations()} ({entries.filter((e) => e.included !== false).length})
+        </summary>
+        <div className="px-3 pb-3">{panel}</div>
+      </details>
     );
   }
 
