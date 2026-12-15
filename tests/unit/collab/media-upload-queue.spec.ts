@@ -140,7 +140,7 @@ describe('media-upload-queue', () => {
         const summary = await drainMediaQueue({
             inspectionId: 'insp-1',
             uploader,
-            onUploaded: (r, result) => swaps.push({ rec: r, result }),
+            onUploaded: (r, result) => { swaps.push({ rec: r, result }); },
         });
 
         expect(summary).toEqual({ uploaded: 1, failed: 0 });

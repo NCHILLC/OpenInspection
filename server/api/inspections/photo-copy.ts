@@ -13,7 +13,7 @@ const photoCopyRoute = createRoute(withMcpMetadata({
     method: 'post',
     path:   '/{id}/photos/copy',
     tags: ["inspections"],
-    summary: 'Copy a photo already on the inspection so it can be added to another item or defect',
+    summary: 'Copy an inspection photo for reuse elsewhere',
     middleware: [requireRole('owner', 'manager', 'inspector')] as const,
     request: {
         params: z.object({ id: z.string().trim().min(1).describe('Inspection id the photo belongs to.') }),
