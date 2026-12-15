@@ -218,6 +218,7 @@
   "editor_finish_rated": "{rated} of {total} rated",
   "editor_finish_photos_uploaded": "All photos uploaded",
   "editor_finish_photos_waiting": "{count} photo{s} waiting to upload",
+  "editor_finish_photos_not_saved": "{count} photo{s} not saved and left out of the report: delete or retake",
   "editor_finish_needed": "Needed to publish",
   "editor_finish_needed_one": "1 defect needs a field to publish",
   "editor_finish_needed_other": "{count} defects need a field to publish",

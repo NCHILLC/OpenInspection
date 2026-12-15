@@ -110,24 +110,28 @@ export async function sweepOrphanedMedia(
       // database error), this inspection is skipped whole: nothing is recorded, cleared or deleted on the strength of an
       // incomplete live set. The next pass tries it again.
       try {
-        calls += 3; // the results row, the published versions, the media pool
-        const resultRow = await db
+        calls += 3; // the results rows, the published versions, the media pool
+        // EVERY results row: one inspection can own several documents (standard + radon, `uq_results_report`), and a photo
+        // only the unread one names would be called an orphan and deleted.
+        const resultRows = await db
           .select()
           .from(inspectionResults)
           .where(and(eq(inspectionResults.inspectionId, insp.id), eq(inspectionResults.tenantId, insp.tenantId)))
-          .get();
-        const data = resultRow?.data
-          ? typeof resultRow.data === 'string'
-            ? JSON.parse(resultRow.data)
-            : resultRow.data
-          : {};
-        for (const p of collectAttachedPhotos(data, new Map(), (k) => k)) {
-          live.add(p.key);
-          live.add(p.originalKey);
+          .all();
+        for (const resultRow of resultRows) {
+          const data = resultRow.data
+            ? typeof resultRow.data === 'string'
+              ? JSON.parse(resultRow.data)
+              : resultRow.data
+            : {};
+          for (const p of collectAttachedPhotos(data, new Map(), (k) => k)) {
+            live.add(p.key);
+            live.add(p.originalKey);
+          }
+          // The same walker the published versions use: every original, annotated, cropped, video and poster key the document names.
+          // A photo that was cropped and then annotated names all three, and only the displayed one comes out of the list above.
+          collectFileKeys(data, live);
         }
-        // The same walker the published versions use: every original, annotated, cropped, video and poster key the document names.
-        // A photo that was cropped and then annotated names all three, and only the displayed one comes out of the list above.
-        collectFileKeys(data, live);
         if (insp.coverImageKey) live.add(insp.coverImageKey);
         if (insp.coverPhotoId) live.add(insp.coverPhotoId);
         // Files a PUBLISHED version shows are live however the working copy has changed since: the client's report page shows them.

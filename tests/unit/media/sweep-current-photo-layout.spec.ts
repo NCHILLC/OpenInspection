@@ -109,6 +109,20 @@ describe('sweepOrphanedMedia - what it may free', () => {
         expect(await recorded()).toEqual([]);
     });
 
+    it('keeps a photo only a second document of the same inspection names (standard + radon)', async () => {
+        await db.update(schema.inspectionResults).set({ reportId: 'rep-standard' }).where(eq(schema.inspectionResults.id, 'r1'));
+        await db.insert(schema.inspectionResults).values({
+            id: 'r2', tenantId: T, inspectionId: I, reportId: 'rep-radon', lastSyncedAt: new Date(NOW),
+            data: { 'radon:item': { photos: [{ key: STRAY }] } },
+        });
+        const late = bucket();
+        await sweep(bucket(), NOW);
+        await sweep(late, NOW + ORPHAN_GRACE_MS * 2);
+        expect(late.list.mock.calls.some((c) => (c[0] as { prefix?: string }).prefix === PHOTOS)).toBe(true);
+        expect(late.delete).not.toHaveBeenCalled();
+        expect(await recorded()).toEqual([]);
+    });
+
     it('keeps the cropped file of a photo that was cropped and then annotated', async () => {
         const original = `${PHOTOS}both.jpg`;
         const cropped = `${PHOTOS}both.cropped.jpg`;
