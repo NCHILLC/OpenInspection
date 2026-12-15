@@ -1,5 +1,6 @@
 import { buildPendingMediaUploader } from "~/lib/collab/pending-media-uploader";
-import { pendingPhotoAddress, rememberPendingMediaUpload } from '~/lib/collab/photo-destination';
+import { linkUploadedMedia } from '~/lib/collab/link-uploaded-media';
+import { liveResultsDoc, registerLiveResultsDoc } from '~/lib/collab/live-results-doc';
 /**
  * #181 PR-G — offline media drain orchestration for the inspection editor.
  *
@@ -29,8 +30,6 @@ import {
 } from '~/lib/collab/photo-sync-mode';
 import { pushToast } from '~/hooks/useToast';
 import { m } from '~/paraglide/messages';
-import { resolvePendingPhoto } from '~/lib/collab/results-binding';
-import { resolvePendingDefectPhoto, resolvePendingDefectDerivative } from '~/lib/collab/defect-photo-binding';
 
 /**
  * Returns a stable `drain()` callback and auto-triggers it on the browser
@@ -47,45 +46,20 @@ export function useMediaDrain(
     const revokeRef = useRef(revokePendingUrl);
     revokeRef.current = revokePendingUrl;
 
+    useEffect(() => (doc ? registerLiveResultsDoc(inspectionId, doc) : undefined), [inspectionId, doc]);
+
     const run = useCallback(() => {
-        const liveDoc = docRef.current;
-        if (!liveDoc) return;
-        const uploader = buildPendingMediaUploader(inspectionId, liveDoc);
+        if (!docRef.current) return;
+        // Both read the doc of the editor open when each step runs, not the one
+        // open when the drain started: a slow upload outlives a closed editor.
+        const currentDoc = (): Y.Doc | null => liveResultsDoc(inspectionId);
         void drainMediaQueue({
             inspectionId,
-            uploader,
+            uploader: buildPendingMediaUploader(inspectionId, currentDoc),
             onUploaded: (rec, result) => {
-                const live = pendingPhotoAddress(liveDoc, rec.pendingId);
-                if (live) rec = { ...rec, ...live, defectTarget: live.defectTarget };
-                rememberPendingMediaUpload(liveDoc, rec.pendingId, result);
-                // Swap the pending doc entry to the real key + clear pending fields.
-                // A defect-scoped photo lives in that defect row's own `photos`
-                // array, not the item's, so it needs the defect-row resolver —
-                // `resolvePendingPhoto` reads only the item's array and would
-                // find nothing to swap, stranding the entry pending forever.
-                if (rec.defectTarget && rec.kind === 'photo') {
-                    if (result.key) {
-                        resolvePendingDefectPhoto(
-                            liveDoc,
-                            rec.findingKey,
-                            rec.defectTarget,
-                            rec.pendingId,
-                            result.key,
-                        );
-                    }
-                } else if (rec.defectTarget) {
-                    resolvePendingDefectDerivative(liveDoc, rec.findingKey, rec.defectTarget, rec.pendingId, result);
-                } else {
-                    resolvePendingPhoto(
-                        liveDoc,
-                        rec.findingKey,
-                        rec.pendingId,
-                        rec.kind,
-                        rec.photoKey,
-                        result,
-                    );
-                }
-                revokeRef.current?.(rec.pendingId);
+                const linked = linkUploadedMedia(currentDoc(), rec, result);
+                if (linked) revokeRef.current?.(rec.pendingId);
+                return linked;
             },
         });
     }, [inspectionId]);

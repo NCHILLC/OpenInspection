@@ -57,6 +57,11 @@ export interface PendingMediaRecord {
     nodesJson?:   string;
     /** ms epoch (the caller passes Date.now()). */
     enqueuedAt:   number;
+    /**
+     * The server already stored the bytes under these keys, but no open editor
+     * could take the result yet. The next drain links it without uploading again.
+     */
+    uploaded?:    { key?: string; croppedKey?: string; annotatedKey?: string };
 }
 
 // ─── IndexedDB open helper ────────────────────────────────────────────────────
