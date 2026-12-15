@@ -1,5 +1,4 @@
 import { useState, useCallback } from "react";
-import { noteUnauthorized } from "~/lib/session-lapse";
 import type * as Y from "yjs";
 import { resolvePhotoDisplayKey } from "~/components/media-studio/photo-display-key";
 import type { MediaAction } from "~/components/media-studio/MediaViewer";
@@ -8,12 +7,8 @@ import { findingKey } from "~/hooks/findings/shared";
 import type { PhotoCrop } from "~/components/media-studio/PhotoCropper";
 import type { useInspectionState } from "~/hooks/useInspection";
 import type { useFindings } from "~/hooks/useFindings";
-import {
-  setDefectPhotoCrop,
-  setDefectPhotoAnnotation,
-  removeDefectPhoto,
-  revertDefectPhoto,
-} from "~/lib/collab/defect-photo-binding";
+import { removeDefectPhoto, revertDefectPhoto } from "~/lib/collab/defect-photo-binding";
+import { queueDerivative } from "~/lib/collab/queue-derivative";
 import type { PhotoEntry } from "../../server/lib/collab/results-doc.types";
 
 export type DefectPhotoTarget = { kind: "canned" | "custom"; id: string };
@@ -29,9 +24,8 @@ export type DefectPhotoTarget = { kind: "canned" | "custom"; id: string };
  * sub-array via defect-photo-binding.ts. MediaViewer / PhotoCropper /
  * PhotoAnnotator are REUSED as-is; only the save/mutate plumbing is new.
  *
- * Crop/annotate always need the network (mirrors item photos under collab):
- * there is no offline-queue shape for a defect-targeted derivative, so both
- * saves are no-ops without a live `collabDoc`. The recrop-clobbers-annotation
+ * Crop/annotate upload through the media queue (mirrors item photos under
+ * collab), and are no-ops without a live `collabDoc`. The recrop-clobbers-annotation
  * confirm reuses the SAME `setRecropWarn` state/modal item photos already
  * use — it is generic (no item-vs-defect coupling).
  */
@@ -42,8 +36,9 @@ export function useDefectPhotoOps(ctx: {
   activeUnitId: string | null;
   pendingPhotoUrl?: (id: string) => string | undefined;
   setRecropWarn: (v: { run: () => void } | null) => void;
+  drain: () => void;
 }) {
-  const { state, findings, collabDoc, activeUnitId, setRecropWarn, pendingPhotoUrl } = ctx;
+  const { state, findings, collabDoc, activeUnitId, setRecropWarn, pendingPhotoUrl, drain } = ctx;
 
   const [viewer, setViewer] = useState<{ itemId: string; target: DefectPhotoTarget; index: number | null }>({
     itemId: "", target: { kind: "canned", id: "" }, index: null,
@@ -146,27 +141,14 @@ export function useDefectPhotoOps(ctx: {
       const { itemId, target, photoIndex, sectionId } = t;
       const fk = resolveFindingKey(itemId, sectionId);
       if (!fk) return;
-      const current = getDefectPhotos(itemId, target)[photoIndex];
+      const photoKey = getDefectPhotos(itemId, target)[photoIndex]?.key;
+      if (!photoKey) return;
       const cropTransform = { aspect: crop.aspect, orientation: crop.orientation, ...crop.pixels };
-      const fd = new FormData();
-      fd.append("image", new File([blob], "cropped.jpg", { type: "image/jpeg" }));
-      fd.append("crop", JSON.stringify(cropTransform));
-      if (sectionId) fd.append("sectionId", sectionId);
-      fd.append("targetType", "defect");
-      fd.append("customId", target.id);
-      fd.append("defectKind", target.kind);
-      void (async () => {
-        const res = await fetch(
-          `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/crop`,
-          { method: "POST", credentials: "include", body: fd },
-        );
-        noteUnauthorized(res);
-        const body = (await res.json().catch(() => null)) as { data?: { croppedKey?: string } } | null;
-        const croppedKey = body?.data?.croppedKey;
-        if (current && croppedKey) setDefectPhotoCrop(collabDoc, fk, target, current.key, croppedKey, cropTransform, current);
-      })();
+      void queueDerivative(collabDoc, {
+        inspectionId: String(state.inspection.id), findingKey: fk, defectTarget: target, kind: "crop", blob, photoKey, crop: cropTransform,
+      }, () => findings.whenReady(drain));
     },
-    [cropTarget, collabDoc, state.inspection.id, resolveFindingKey, getDefectPhotos],
+    [cropTarget, collabDoc, state.inspection.id, resolveFindingKey, getDefectPhotos, findings.whenReady, drain],
   );
 
   const saveCrop = useCallback(
@@ -189,26 +171,13 @@ export function useDefectPhotoOps(ctx: {
       const { itemId, target, photoIndex, sectionId } = t;
       const fk = resolveFindingKey(itemId, sectionId);
       if (!fk) return;
-      const originalKey = getDefectPhotos(itemId, target)[photoIndex]?.key;
-      const fd = new FormData();
-      fd.append("nodes", nodesJson);
-      if (sectionId) fd.append("sectionId", sectionId);
-      fd.append("targetType", "defect");
-      fd.append("customId", target.id);
-      fd.append("defectKind", target.kind);
-      fd.append("image", new File([blob], "annotated.png", { type: "image/png" }));
-      void (async () => {
-        const res = await fetch(
-          `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/annotation`,
-          { method: "POST", credentials: "include", body: fd },
-        );
-        noteUnauthorized(res);
-        const body = (await res.json().catch(() => null)) as { data?: { annotatedKey?: string } } | null;
-        const annotatedKey = body?.data?.annotatedKey;
-        if (originalKey && annotatedKey) setDefectPhotoAnnotation(collabDoc, fk, target, originalKey, annotatedKey, nodesJson);
-      })();
+      const photoKey = getDefectPhotos(itemId, target)[photoIndex]?.key;
+      if (!photoKey) return;
+      void queueDerivative(collabDoc, {
+        inspectionId: String(state.inspection.id), findingKey: fk, defectTarget: target, kind: "annotate", blob, photoKey, nodesJson,
+      }, () => findings.whenReady(drain));
     },
-    [studio, collabDoc, state.inspection.id, resolveFindingKey, getDefectPhotos],
+    [studio, collabDoc, state.inspection.id, resolveFindingKey, getDefectPhotos, setStudio, findings.whenReady, drain],
   );
 
   return {

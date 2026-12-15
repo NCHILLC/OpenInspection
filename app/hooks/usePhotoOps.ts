@@ -16,22 +16,13 @@ import {
   reorderPhotos as bindingReorderPhotos,
   removePhoto as bindingRemovePhoto,
   revertPhoto as bindingRevertPhoto,
-  setPhotoCrop as bindingSetPhotoCrop,
-  setPhotoAnnotation as bindingSetPhotoAnnotation,
-  markPhotoPending as bindingMarkPhotoPending,
 } from "~/lib/collab/results-binding";
-import { enqueueMedia } from "~/lib/collab/media-upload-queue";
+import { queueDerivative } from "~/lib/collab/queue-derivative";
 import { getPendingMedia } from "~/lib/collab/media-pending-store";
+import { pushToast } from "~/hooks/useToast";
+import { m } from "~/paraglide/messages";
 import { deletePhotoWithUndo } from "./photo-delete-undo";
 import { movePhotoEntries, pendingPhotoIds, type PhotoDestination, type PhotoMoveTarget } from "~/lib/collab/photo-destination";
-import type { PhotoEntry } from "../../server/lib/collab/results-doc.types";
-
-/** #181 PR-G — offline detection. The legacy app/lib/offline helper was removed
- * (Task 15); a bare `navigator.onLine === false` check is the offline gate. SSR
- * has no navigator, so guard the global access. */
-function isOffline(): boolean {
-  return typeof navigator !== "undefined" && navigator.onLine === false;
-}
 
 /**
  * The photo / media-operations cluster of the inspection editor. Behavior-
@@ -69,6 +60,8 @@ export function usePhotoOps(ctx: {
   setPhotoStudioIndex: (v: number) => void;
   setPhotoStudioTotal: (v: number) => void;
   setPhotoStudioOpen: (v: boolean) => void;
+  /** Kick the media queue: cropped and marked-up photos upload through it. */
+  drain: () => void;
 }) {
   const {
     state,
@@ -81,6 +74,7 @@ export function usePhotoOps(ctx: {
     setPhotoStudioIndex,
     setPhotoStudioTotal,
     setPhotoStudioOpen,
+    drain,
   } = ctx;
 
   // Media Studio — gallery "Set as cover" opens an editor-level CoverCropper.
@@ -487,19 +481,17 @@ export function usePhotoOps(ctx: {
     [patchItemPhotos, state.inspection.id, state.currentSection, collabDoc, docFindingKey, getItemPhotos, activeUnitId],
   );
 
-  /* Plan 4 (Task 8/9) — persist a baked crop for the targeted photo. When online,
-   * POST multipart to the new crop endpoint; when offline, enqueue for replay
-   * (Task 9). Either way, optimistically apply clearAnnotationOnRecrop locally so
-   * the strip immediately reflects the new crop with any annotation cleared. */
+  /* Plan 4 — persist a baked crop for the targeted photo. Optimistically apply
+   * clearAnnotationOnRecrop locally so the strip immediately reflects the new
+   * crop with any annotation cleared. Under collab the bytes ride the media
+   * queue (queueDerivative); the report serves the original until they upload. */
   const performPhotoCropSave = useCallback(
     (target: { itemId: string; photoIndex: number; sectionId?: string }, blob: Blob, crop: PhotoCrop) => {
       const { itemId, photoIndex, sectionId } = target;
       const cropTransform = { aspect: crop.aspect, orientation: crop.orientation, ...crop.pixels };
 
-      // Snapshot the photo's CURRENT entry + original key BEFORE any mutation so
-      // both the online doc write and the offline enqueue address by key.
-      const current = getItemPhotos(itemId)[photoIndex];
-      const originalKey = current?.key;
+      // Read the original key BEFORE any mutation: the doc write addresses by it.
+      const originalKey = getItemPhotos(itemId)[photoIndex]?.key;
       const fk = docFindingKey(itemId, sectionId);
 
       // Optimistic local apply for instant feedback (the doc drives the real UI
@@ -512,67 +504,30 @@ export function usePhotoOps(ctx: {
         ),
       );
 
-      // #181 PR-G — offline: persist the baked crop locally + mark the doc photo
-      // pending-crop (KEEP the base key so the report still serves the original).
-      // The drain (on reconnect) uploads the derivative and swaps in croppedKey.
-      if (isOffline()) {
-        if (collabDoc && fk && originalKey) {
-          const pendingId = crypto.randomUUID();
-          void enqueueMedia({
-            pendingId,
-            inspectionId: String(state.inspection.id),
-            findingKey: fk,
-            kind: "crop",
-            blob,
-            photoKey: originalKey,
-            crop: cropTransform,
-            enqueuedAt: Date.now(),
-          }).then(() => {
-            bindingMarkPhotoPending(collabDoc, fk, originalKey, pendingId, "crop", {
-              crop: cropTransform,
-            });
-          });
-        }
+      if (collabDoc) {
+        if (fk && originalKey) void queueDerivative(collabDoc, {
+          inspectionId: String(state.inspection.id), findingKey: fk, kind: "crop", blob, photoKey: originalKey, crop: cropTransform,
+        }, () => findings.whenReady(drain));
         return;
       }
 
+      // No live doc yet: the server bakes and records it.
       const fd = new FormData();
       fd.append("image", new File([blob], "cropped.jpg", { type: "image/jpeg" }));
       fd.append("crop", JSON.stringify(cropTransform));
       if (sectionId) fd.append("sectionId", sectionId);
-      void (async () => {
-        const res = await fetch(
-          `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/crop`,
-          { method: "POST", credentials: "include", body: fd },
-        );
-        noteUnauthorized(res);
-        const body = (await res.json().catch(() => null)) as { data?: { croppedKey?: string } } | null;
-        const croppedKey = body?.data?.croppedKey;
-        if (collabDoc && fk && originalKey && croppedKey) {
-          bindingSetPhotoCrop(
-            collabDoc,
-            fk,
-            originalKey,
-            croppedKey,
-            cropTransform,
-            current as PhotoEntry,
-          );
-        }
-        // No revalidate — the doc drives the UI.
-      })();
+      void fetch(
+        `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/crop`,
+        { method: "POST", credentials: "include", body: fd },
+      ).then(noteUnauthorized, () => pushToast({ message: m.editor_route_photo_upload_failed(), variant: "error", durationMs: 8000 }));
     },
-    [patchItemPhotos, state.inspection.id, collabDoc, docFindingKey, getItemPhotos],
+    [patchItemPhotos, state.inspection.id, collabDoc, docFindingKey, getItemPhotos, findings.whenReady, drain],
   );
 
   /* #181 — collab-aware annotation save. Returns true when it HANDLED the save
-   * (collab is ON); the caller then skips its legacy fetcher/offline path. When
-   * collab is OFF returns false so the caller keeps byte-identical behavior.
-   *
-   * Annotation baking ALWAYS needs the network (the server derives + stores the
-   * annotated PNG); offline under collab refuses with a toast rather than using
-   * the legacy offline queue (which replays via REST with no doc → loss). On
-   * success, POST the bake, read the annotatedKey, and mirror it into the doc
-   * (additive merge — annotation never clears the crop). No revalidate. */
+   * (collab is ON); false leaves the caller's legacy fetcher path. The baked JPEG
+   * rides the media queue and layers on top of the base/cropped photo, which the
+   * report serves until it uploads. */
   const performPhotoAnnotationSave = useCallback(
     (target: { itemId: string; photoIndex: number; sectionId?: string }, blob: Blob, nodesJson: string): boolean => {
       if (!collabDoc) return false;
@@ -582,50 +537,12 @@ export function usePhotoOps(ctx: {
       const originalKey = getItemPhotos(itemId)[photoIndex]?.key;
       const fk = docFindingKey(itemId, sectionId);
 
-      // #181 PR-G — offline: persist the baked annotation PNG locally + mark the
-      // doc photo pending-annotate (KEEP base/cropped key — annotation layers on
-      // top; the report serves the base until the derivative drains).
-      if (isOffline()) {
-        if (fk && originalKey) {
-          const pendingId = crypto.randomUUID();
-          void enqueueMedia({
-            pendingId,
-            inspectionId: String(state.inspection.id),
-            findingKey: fk,
-            kind: "annotate",
-            blob,
-            photoKey: originalKey,
-            nodesJson,
-            enqueuedAt: Date.now(),
-          }).then(() => {
-            bindingMarkPhotoPending(collabDoc, fk, originalKey, pendingId, "annotate", {
-              annotationsJson: nodesJson,
-            });
-          });
-        }
-        return true;
-      }
-
-      const fd = new FormData();
-      fd.append("nodes", nodesJson);
-      if (sectionId) fd.append("sectionId", sectionId);
-      fd.append("image", new File([blob], "annotated.png", { type: "image/png" }));
-      void (async () => {
-        const res = await fetch(
-          `/api/inspections/${state.inspection.id}/items/${itemId}/photos/${photoIndex}/annotation`,
-          { method: "POST", credentials: "include", body: fd },
-        );
-        noteUnauthorized(res);
-        const body = (await res.json().catch(() => null)) as { data?: { annotatedKey?: string } } | null;
-        const annotatedKey = body?.data?.annotatedKey;
-        if (fk && originalKey && annotatedKey) {
-          bindingSetPhotoAnnotation(collabDoc, fk, originalKey, annotatedKey, nodesJson);
-        }
-        // No revalidate — the doc drives the UI under collab.
-      })();
+      if (fk && originalKey) void queueDerivative(collabDoc, {
+        inspectionId: String(state.inspection.id), findingKey: fk, kind: "annotate", blob, photoKey: originalKey, nodesJson,
+      }, () => findings.whenReady(drain));
       return true;
     },
-    [collabDoc, docFindingKey, getItemPhotos, state.inspection.id],
+    [collabDoc, docFindingKey, getItemPhotos, state.inspection.id, findings.whenReady, drain],
   );
 
   /* #181 PR-G — resolve a pending entry's local blob URL for the strip/viewer.
