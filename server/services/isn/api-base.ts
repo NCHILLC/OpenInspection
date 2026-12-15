@@ -121,7 +121,7 @@ export type IsnBody = { status?: string; message?: string } & Record<string, unk
 
 /** One call. Throws IsnError unless the body says `status: "ok"`. */
 export async function isnCall(
-    cfg: IsnConfig, method: 'GET' | 'PUT' | 'DELETE', path: string, params?: Record<string, string>,
+    cfg: IsnConfig, method: 'GET' | 'PUT' | 'POST' | 'DELETE', path: string, params?: Record<string, string>,
 ): Promise<IsnBody> {
     const qs = params ? `?${new URLSearchParams(params).toString()}` : '';
     const res = await fetch(`${cfg.domain}/${encodeURIComponent(cfg.companyKey)}/rest${path}${qs}`, {
