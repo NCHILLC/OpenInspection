@@ -11,7 +11,8 @@
  *  - `drainMediaQueue` lists the inspection's pending records oldest-first and
  *    uploads each via the injected uploader. On success it calls `onUploaded`
  *    (so the caller swaps the doc entry pending→real key) THEN deletes the
- *    record. On failure it leaves the record queued and counts it — there is NO
+ *    record, unless `onUploaded` says the key could not be placed yet: then the
+ *    record keeps the key and the next drain places it. On failure it leaves the record queued and counts it — there is NO
  *    retry loop here: the trigger (G2: reconnect / `online` event) re-invokes
  *    `drainMediaQueue`, so we must only ensure items are never lost.
  *  - An in-flight guard (a module-level set keyed by inspectionId) prevents two
@@ -22,6 +23,7 @@
 
 import {
     putPendingMedia,
+    getPendingMedia,
     listPendingMedia,
     deletePendingMedia,
     type PendingMediaRecord,
@@ -52,11 +54,11 @@ export interface DrainDeps {
     uploader:     MediaUploader;
     /**
      * Called after a successful upload, BEFORE the record is deleted, so the
-     * caller can swap the doc entry pending→real key. If this throws the record
-     * is still deleted (the doc swap is the caller's responsibility to make
-     * idempotent / retriable); the upload itself already succeeded.
+     * caller can swap the doc entry pending→real key. Returning false means the
+     * result could not be placed yet: the record is kept with the result on it,
+     * and the next drain calls this again without uploading the bytes again.
      */
-    onUploaded: (rec: PendingMediaRecord, result: UploadResult) => void;
+    onUploaded: (rec: PendingMediaRecord, result: UploadResult) => boolean | void;
 }
 
 export interface DrainSummary {
@@ -130,16 +132,25 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
     try {
         const pending = await listPendingMedia(inspectionId);
         for (const rec of pending) {
-            let result: UploadResult;
-            try {
-                result = await uploader.upload(rec);
-            } catch {
-                // Upload failed — leave the record queued for the next drain.
+            let result = rec.uploaded;
+            if (!result) {
+                try {
+                    result = await uploader.upload(rec);
+                } catch {
+                    // Upload failed — leave the record queued for the next drain.
+                    failed += 1;
+                    continue;
+                }
+            }
+            // Upload succeeded — swap the doc entry, then drop the local blob.
+            if (onUploaded(rec, result) === false) {
+                // Keep the bytes and the key: deleting here is how an uploaded
+                // photo used to end up on no item at all.
+                const latest = await getPendingMedia(rec.pendingId);
+                if (latest) await putPendingMedia({ ...latest, uploaded: result });
                 failed += 1;
                 continue;
             }
-            // Upload succeeded — swap the doc entry, then drop the local blob.
-            onUploaded(rec, result);
             await deletePendingMedia(rec.pendingId);
             uploaded += 1;
         }

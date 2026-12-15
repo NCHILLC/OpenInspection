@@ -5,10 +5,12 @@ import { pendingPhotoAddress } from './photo-destination';
 
 /** Pending derivatives already contain baked bytes. The binary upload door avoids
  * index-based bake routes reading an old D1 projection after a move (or another unit). */
-export function buildPendingMediaUploader(inspectionId: string, doc: Y.Doc): MediaUploader {
+export function buildPendingMediaUploader(inspectionId: string, doc: Y.Doc | (() => Y.Doc | null)): MediaUploader {
     return {
         async upload(rec) {
-            const live = pendingPhotoAddress(doc, rec.pendingId);
+            // A getter reads the doc of the editor open NOW: the one that started the drain may be closed.
+            const current = typeof doc === 'function' ? doc() : doc;
+            const live = current ? pendingPhotoAddress(current, rec.pendingId) : undefined;
             if (!live) throw new Error('pending photo no longer present');
             const fd = new FormData();
             const isAnnotation = rec.kind === 'annotate';
