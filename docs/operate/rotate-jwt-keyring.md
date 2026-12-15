@@ -46,8 +46,9 @@ npm run rotate:jwt
 npm run deploy
 
 # 3. Wait at least the maximum JWT TTL since rotation
-#    (24h — the `exp` claim in server/api/auth.ts is `now + 60 * 60 * 24`;
-#     this project mints JWTs by hand, so there is no setExpirationTime() to read)
+#    (24h — SESSION_IDLE_SECONDS in server/lib/auth/session-lifetime.ts; a
+#     session renewal re-signs with the CURRENT kid, so no token signed with the
+#     old kid outlives it)
 
 # 4. Prune the previous kid
 node scripts/rotate-jwt-keys.js --prune-old-kid=v<old>

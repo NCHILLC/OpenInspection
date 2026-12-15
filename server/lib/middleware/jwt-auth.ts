@@ -21,7 +21,7 @@ import { getCookie, deleteCookie } from 'hono/cookie';
 import { drizzle } from 'drizzle-orm/d1';
 import type { MiddlewareHandler } from 'hono';
 import { verifyJwt } from '../jwt-keyring';
-import { classifyJwtPayload } from '../auth/jwt-claims';
+import { classifyJwtPayload, signedInAt } from '../auth/jwt-claims';
 import { AppError, Errors } from '../errors';
 import { logger } from '../logger';
 import type * as schema from '../db/schema';
@@ -86,9 +86,10 @@ export const jwtAuthMiddleware: MiddlewareHandler<HonoConfig> = async (c, next) 
         const payload = await memoOnce(c.env, `jwt:${token}`, () => verifyJwt(token, keyring));
         const classification = classifyJwtPayload(payload);
         const userId = payload.sub as string | undefined;
-        const tokenIat = payload.iat as number | undefined;
+        const signedIn = signedInAt(payload);
 
-        // Reject tokens issued before the user's last password change / reset.
+        // Reject sessions signed in before the user's last password change /
+        // reset. The sign-in time, not `iat`: a renewed token has a fresh `iat`.
         //
         // TENANT_CACHE is declared as a required binding, so the type says this
         // guard can never fail; it is annotated as optional here because a
@@ -108,7 +109,7 @@ export const jwtAuthMiddleware: MiddlewareHandler<HonoConfig> = async (c, next) 
                 () => cache.get(`pwchanged:${userId}`));
             if (invalidatedAt) {
                 const invalidatedTs = parseInt(invalidatedAt, 10);
-                if (!tokenIat || tokenIat < invalidatedTs) {
+                if (!signedIn || signedIn < invalidatedTs) {
                     throw Errors.Unauthorized('Token has been invalidated');
                 }
             }

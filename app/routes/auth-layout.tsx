@@ -11,6 +11,7 @@ import { RouteSkeleton } from "~/components/RouteSkeleton";
 import { OutboundCoolingBanner } from "~/components/OutboundCoolingBanner";
 import { isCrmPath } from "~/components/sidebar/nav-items";
 import type { SessionContext } from "~/hooks/useSessionContext";
+import { useSessionRenewal } from "~/hooks/useSessionRenewal";
 
 /**
  * Returns true only once `active` has stayed true continuously for `delayMs`.
@@ -121,6 +122,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export default function AuthLayout() {
+  useSessionRenewal();
   const { context } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const location = useLocation();
