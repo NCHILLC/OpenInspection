@@ -160,8 +160,14 @@ looking exactly like a wrong key.
    area with **Public** ticked, which is what puts it on the client's ISN
    report-delivery page. The link carries the primary client's portal token;
    republishing sends the same link again.
-3. The row is read back from ISN before the sync counts as done. The outcome is
-   returned as `isnSync` on the publish response.
+3. The row is read back from ISN before the sync counts as done.
+4. The ISN order is then marked complete and read back. Completing is what
+   makes ISN send its own report emails (from the company's ISN templates,
+   whose report button leads to the delivery page above), record them as sent
+   and opened, and queue its follow-up emails. An order that is already
+   complete is left alone, so a republish does not send ISN's emails again.
+   The outcome of steps 2-4 is returned as `isnSync` on the publish response;
+   if the link landed but completing failed, the error says so.
 
 ISN treats the newest report on an order as the one it emails and downloads,
 so each publish adding a row is intended.

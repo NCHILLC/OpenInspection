@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isnCall, isnConfig, IsnError, isnOrderPageUrl } from '../../../server/services/isn/api-base';
-import { addReportLinkToIsnOrder } from '../../../server/services/isn/report-link-sync';
+import { addReportLinkToIsnOrder, completeIsnOrder } from '../../../server/services/isn/report-link-sync';
 
 const cfg = { domain: 'https://inspectionsupport.com', companyKey: 'co', accessKey: 'isn-access-7Qm2xKd', secretKey: 'isn-secret-9Zp4vLc' };
 const ORDER = '11111111-2222-4333-8444-555555555555';
@@ -60,6 +60,54 @@ describe('addReportLinkToIsnOrder', () => {
         const calls = stubIsn();
         await expect(addReportLinkToIsnOrder(cfg, '999', 'u', 't')).rejects.toThrow('missing or invalid action specified');
         expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+    });
+});
+
+/** ISN's order read before and after completion. `after` is what the read-back says. */
+function stubComplete(opts: { before: 'yes' | 'no'; after?: 'yes' | 'no' }) {
+    const calls: Array<{ method: string; url: URL }> = [];
+    let completed = false;
+    vi.stubGlobal('fetch', vi.fn((input: string, init: RequestInit) => {
+        const url = new URL(input);
+        const method = init.method ?? 'GET';
+        calls.push({ method, url });
+        const path = url.pathname.replace('/co/rest', '');
+        if (path === '/order/complete' && method === 'POST') completed = true;
+        const complete = completed ? (opts.after ?? 'yes') : opts.before;
+        const json =
+            path === '/order/55' ? { status: 'ok', order: { id: ORDER, oid: 55, complete } }
+            : path === '/order/complete' ? { status: 'ok', message: '', reportnumber: null }
+            : { status: 'error', message: 'missing or invalid action specified' };
+        return Promise.resolve(new Response(JSON.stringify(json), { status: 200 }));
+    }));
+    return calls;
+}
+
+describe('completeIsnOrder', () => {
+    it('completes an open order by its ISN id and confirms it by reading it back', async () => {
+        const calls = stubComplete({ before: 'no' });
+        await expect(completeIsnOrder(cfg, '55')).resolves.toBe(true);
+        const post = calls.find((c) => c.method === 'POST')!;
+        expect(post.url.pathname).toBe('/co/rest/order/complete');
+        expect(Object.fromEntries(post.url.searchParams)).toEqual({ id: ORDER });
+        expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2);
+    });
+
+    it('leaves an order that is already complete alone, so a republish does not resend ISN emails', async () => {
+        const calls = stubComplete({ before: 'yes' });
+        await expect(completeIsnOrder(cfg, '55')).resolves.toBe(false);
+        expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    });
+
+    it('fails when ISN accepts the completion but the order still reads as not complete', async () => {
+        stubComplete({ before: 'no', after: 'no' });
+        await expect(completeIsnOrder(cfg, '55')).rejects.toThrow('order 55 is not complete');
+    });
+
+    it('names an unknown order instead of completing anything', async () => {
+        const calls = stubComplete({ before: 'no' });
+        await expect(completeIsnOrder(cfg, '999')).rejects.toThrow('missing or invalid action specified');
+        expect(calls.some((c) => c.method === 'POST')).toBe(false);
     });
 });
 

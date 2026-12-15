@@ -41,10 +41,27 @@ export async function addReportLinkToIsnOrder(cfg: IsnConfig, orderRef: string, 
     return rowId;
 }
 
+/**
+ * Marks ISN order `orderRef` complete and reads it back. Completing is what makes ISN send its own report
+ * emails (with their sent/opened tracking) and queue the office's follow-up emails. An order that is
+ * already complete is left alone, so a republish does not send ISN's emails a second time.
+ * Returns true when this call completed it.
+ */
+export async function completeIsnOrder(cfg: IsnConfig, orderRef: string): Promise<boolean> {
+    const read = async () => (await isnCall(cfg, 'GET', `/order/${encodeURIComponent(orderRef)}`)).order as { id?: unknown; complete?: unknown } | undefined;
+    const order = await read();
+    if (typeof order?.id !== 'string') throw new Error(`ISN returned no order for "${orderRef}"`);
+    if (order.complete === 'yes') return false;
+    await isnCall(cfg, 'POST', '/order/complete', { id: order.id });
+    if ((await read())?.complete !== 'yes') throw new Error(`ISN accepted the completion but order ${orderRef} is not complete`);
+    return true;
+}
+
 export type IsnSyncResult = { ok: true; isnReportId: string } | { ok: false; error: string };
 
 /**
- * Publish-time glue. Null = not an ISN order (no credentials, or no Reference
+ * Publish-time glue: adds the report link, then marks the ISN order complete.
+ * Null = not an ISN order (no credentials, or no Reference
  * Number). Never throws: the publish has already happened, and a report that
  * did not reach ISN is still published.
  */
@@ -75,6 +92,15 @@ export async function syncPublishedReportToIsn(
 
         const isnReportId = await addReportLinkToIsnOrder(cfg, orderRef, url, report?.title || 'Inspection Report');
         logger.info('report link added to ISN order', { inspectionId, orderRef, isnReportId });
+        // After the link is on the order, so the report emails ISN sends on completion point at it.
+        let completedNow: boolean;
+        try {
+            completedNow = await completeIsnOrder(cfg, orderRef);
+        } catch (err) {
+            const why = err instanceof Error ? err.message : String(err);
+            throw new Error(`The report link is on ISN order ${orderRef}, but marking the order complete failed: ${why}`, { cause: err });
+        }
+        logger.info('ISN order complete', { inspectionId, orderRef, completedNow });
         return { ok: true, isnReportId };
     } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
