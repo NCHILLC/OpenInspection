@@ -85,6 +85,8 @@ export interface DrainSummary {
  * it twice). Keyed by inspectionId so distinct inspections drain in parallel.
  */
 const draining = new Set<string>();
+/** Asked for while a drain ran: the running drain lists the queue again before it ends, so a photo taken meanwhile is not left waiting. */
+const drainAgain = new Set<string>();
 
 let persistAsked = false;
 
@@ -132,7 +134,8 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
     const { inspectionId, uploader, onUploaded, onRefused } = deps;
 
     if (draining.has(inspectionId)) {
-        // Another drain owns this inspection's queue right now.
+        // Another drain owns this inspection's queue right now; it takes one more pass for this call.
+        drainAgain.add(inspectionId);
         return { uploaded: 0, failed: 0 };
     }
     draining.add(inspectionId);
@@ -141,47 +144,51 @@ export async function drainMediaQueue(deps: DrainDeps): Promise<DrainSummary> {
     let failed = 0;
     let refused = 0;
     try {
-        const pending = await listPendingMedia(inspectionId);
-        for (const rec of pending) {
-            if (rec.refused) continue;
-            let result = rec.uploaded;
-            if (!result) {
-                try {
-                    result = await uploader.upload(rec);
-                } catch (err) {
-                    if (!(err instanceof UploadRefusedError)) {
-                        // Upload failed — leave the record queued for the next drain.
-                        failed += 1;
-                        continue;
+        do {
+            drainAgain.delete(inspectionId);
+            const pending = await listPendingMedia(inspectionId);
+            for (const rec of pending) {
+                if (rec.refused) continue;
+                let result = rec.uploaded;
+                if (!result) {
+                    try {
+                        result = await uploader.upload(rec);
+                    } catch (err) {
+                        if (!(err instanceof UploadRefusedError)) {
+                            // Upload failed — leave the record queued for the next drain.
+                            failed += 1;
+                            continue;
+                        }
+                        onRefused?.(rec, err.reason);
+                        refused += 1;
+                        if (rec.kind === 'photo') {
+                            const latest = await getPendingMedia(rec.pendingId);
+                            if (latest) await putPendingMedia({ ...latest, refused: err.reason });
+                            continue;
+                        }
+                        // A crop or markup the server will not take is dropped, as if it
+                        // came back empty: the photo goes back to its saved version.
+                        result = {};
                     }
-                    onRefused?.(rec, err.reason);
-                    refused += 1;
-                    if (rec.kind === 'photo') {
-                        const latest = await getPendingMedia(rec.pendingId);
-                        if (latest) await putPendingMedia({ ...latest, refused: err.reason });
-                        continue;
-                    }
-                    // A crop or markup the server will not take is dropped, as if it
-                    // came back empty: the photo goes back to its saved version.
-                    result = {};
+                    // Deleted while it uploaded: the inspector removed the photo.
+                    if (!(await getPendingMedia(rec.pendingId))) continue;
                 }
-                // Deleted while it uploaded: the inspector removed the photo.
-                if (!(await getPendingMedia(rec.pendingId))) continue;
+                // Upload succeeded — swap the doc entry, then drop the local blob.
+                if (onUploaded(rec, result) === false) {
+                    // Keep the bytes and the key: deleting here is how an uploaded
+                    // photo used to end up on no item at all.
+                    const latest = await getPendingMedia(rec.pendingId);
+                    if (latest) await putPendingMedia({ ...latest, uploaded: result });
+                    failed += 1;
+                    continue;
+                }
+                await deletePendingMedia(rec.pendingId);
+                uploaded += 1;
             }
-            // Upload succeeded — swap the doc entry, then drop the local blob.
-            if (onUploaded(rec, result) === false) {
-                // Keep the bytes and the key: deleting here is how an uploaded
-                // photo used to end up on no item at all.
-                const latest = await getPendingMedia(rec.pendingId);
-                if (latest) await putPendingMedia({ ...latest, uploaded: result });
-                failed += 1;
-                continue;
-            }
-            await deletePendingMedia(rec.pendingId);
-            uploaded += 1;
-        }
+        } while (drainAgain.has(inspectionId));
     } finally {
         draining.delete(inspectionId);
+        drainAgain.delete(inspectionId);
     }
 
     return { uploaded, failed, refused };

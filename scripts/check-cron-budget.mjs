@@ -76,6 +76,13 @@ const ALLOWED_UNBOUNDED = new Map([
         + 'an already-capped batch. Truncating it would re-record keys it had already seen '
         + 'and reset their grace window every pass, so nothing would ever be reaped.',
     ],
+    [
+        'server/lib/media/sweep-orphans.ts:inspectionResults',
+        'Scoped to ONE inspection (inspectionId + tenantId), inside the capped batch. '
+        + 'uq_results_report allows one row per document, so it is a handful of rows '
+        + '(standard, radon). A .limit() would leave a document unread, and photos only '
+        + 'that document names would be treated as orphans and deleted.',
+    ],
 ]);
 
 const errors = [];

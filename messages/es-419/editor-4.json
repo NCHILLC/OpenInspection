@@ -218,6 +218,7 @@
   "editor_finish_rated": "{rated} de {total} calificados",
   "editor_finish_photos_uploaded": "Todas las fotos subidas",
   "editor_finish_photos_waiting": "{count} foto{s} esperando para subir",
+  "editor_finish_photos_not_saved": "{count} foto{s} sin guardar y fuera del informe: elimine o vuelva a tomar",
   "editor_finish_needed": "Necesario para publicar",
   "editor_finish_needed_one": "1 defecto necesita un campo para publicar",
   "editor_finish_needed_other": "{count} defectos necesitan un campo para publicar",

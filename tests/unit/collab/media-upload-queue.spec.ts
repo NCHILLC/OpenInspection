@@ -10,7 +10,9 @@
  */
 
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as Y from 'yjs';
+import { buildPendingMediaUploader } from '../../../app/lib/collab/pending-media-uploader';
 import {
     putPendingMedia,
     getPendingMedia,
@@ -228,5 +230,54 @@ describe('media-upload-queue', () => {
         expect(summary.uploaded).toBe(1);
         expect(await listPendingMedia('insp-1')).toHaveLength(0);
         expect(await listPendingMedia('insp-2')).toHaveLength(1);
+    });
+
+    it('a photo taken while a drain uploads is picked up by that drain before it ends', async () => {
+        const first = makeRecord({ inspectionId: 'insp-1' });
+        await enqueueMedia(first);
+        let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
+        let started!: () => void;
+        const inFlight = new Promise<void>((r) => { started = r; });
+        const uploaded: string[] = [];
+        const uploader: MediaUploader = {
+            upload: async (rec) => {
+                if (rec.pendingId === first.pendingId) { started(); await gate; }
+                uploaded.push(rec.pendingId);
+                return { key: `r2/${rec.pendingId}` };
+            },
+        };
+        const running = drainMediaQueue({ inspectionId: 'insp-1', uploader, onUploaded: () => {} });
+        // The running drain has listed the queue already when the second photo lands.
+        await inFlight;
+
+        const second = makeRecord({ inspectionId: 'insp-1' });
+        await enqueueMedia(second);
+        // The capture's own drain call is coalesced into the running one.
+        expect(await drainMediaQueue({ inspectionId: 'insp-1', uploader, onUploaded: () => {} }))
+            .toEqual({ uploaded: 0, failed: 0 });
+        release();
+
+        expect(await running).toEqual({ uploaded: 2, failed: 0, refused: 0 });
+        expect(uploaded).toEqual([first.pendingId, second.pendingId]);
+        expect(await listPendingMedia('insp-1')).toHaveLength(0);
+    });
+});
+
+describe('pending media uploader', () => {
+    it('skips the upload of a crop whose photo entry is gone from a loaded item, and still retries a photo', async () => {
+        const doc = new Y.Doc();
+        doc.getMap('results').set('_default:s1:i1', new Y.Map());
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        try {
+            const uploader = buildPendingMediaUploader('insp-1', doc);
+            await expect(uploader.upload(makeRecord({ kind: 'crop' }))).resolves.toEqual({});
+            // Not loaded yet: the item may still arrive, so keep it queued.
+            await expect(uploader.upload(makeRecord({ kind: 'annotate', findingKey: '_default:s9:i9' }))).rejects.toThrow();
+            expect(fetchSpy).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

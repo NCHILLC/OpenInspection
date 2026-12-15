@@ -58,6 +58,8 @@ const warnIcon = <svg className="w-5 h-5 flex-none" fill="none" stroke="currentC
 export function PhoneFinishScreen(p: PhoneFinishScreenProps) {
     const [readiness, setReadiness] = useState<PublishReadiness | null>(null);
     const [pending, setPending] = useState(0);
+    // Refused photos are not uploading, but they are not in the report either: say so here.
+    const [notSaved, setNotSaved] = useState(0);
     const [fills, setFills] = useState<Record<string, GapFill>>({});
     const [mode, setMode] = useState<"now" | "later">("now");
     const [summary, setSummary] = useState("");
@@ -69,7 +71,10 @@ export function PhoneFinishScreen(p: PhoneFinishScreenProps) {
     useEffect(() => {
         if (!p.open) return;
         setReadiness(null); setFills({}); setDone(null); setMode("now"); setLaterAsked(false);
-        void listPendingMedia(p.inspectionId).then((rows) => setPending(waitingToUpload(rows).length));
+        void listPendingMedia(p.inspectionId).then((rows) => {
+            setPending(waitingToUpload(rows).length);
+            setNotSaved(rows.filter((r) => r.kind === "photo" && r.refused).length);
+        });
         // Same BFF route the desktop pre-flight reads. A failed check does not block, as there.
         fetch(`/resources/publish-readiness?id=${encodeURIComponent(p.inspectionId)}`, { credentials: "include" })
             .then((r) => (r.ok ? r.json() as Promise<{ readiness: PublishReadiness | null }> : null))
@@ -145,6 +150,12 @@ export function PhoneFinishScreen(p: PhoneFinishScreenProps) {
                                 <span aria-hidden className={`w-2 h-2 rounded-full ${pending ? "bg-ih-watch" : "bg-ih-ok"}`} />
                                 {pending ? m.editor_finish_photos_waiting({ count: pending, s: pending === 1 ? "" : "s" }) : m.editor_finish_photos_uploaded()}
                             </div>
+                            {notSaved > 0 && (
+                                <div data-testid="finish-photos-not-saved" className="text-[15px] flex items-center gap-1.5 text-ih-bad-fg">
+                                    <span aria-hidden className="w-2 h-2 rounded-full bg-ih-bad" />
+                                    {m.editor_finish_photos_not_saved({ count: notSaved, s: notSaved === 1 ? "" : "s" })}
+                                </div>
+                            )}
                         </section>
 
                         {readiness !== null && facts.length > 0 && (

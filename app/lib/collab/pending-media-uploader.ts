@@ -16,7 +16,12 @@ export function buildPendingMediaUploader(inspectionId: string, doc: Y.Doc | (()
             const findingKey = current
                 ? pendingPhotoAddress(current, rec.pendingId)?.findingKey ?? orphanFindingKey(inspectionId, current, rec)
                 : undefined;
-            if (!findingKey) throw new Error('pending photo no longer present');
+            if (!findingKey) {
+                // A crop or markup whose photo was deleted or edited again, in a doc that holds its item: nothing will
+                // ever take it, so skip the upload and let the link step drop it rather than retry it forever.
+                if (current && rec.kind !== 'photo' && current.getMap('results').has(rec.findingKey)) return {};
+                throw new Error('pending photo no longer present');
+            }
             const fd = new FormData();
             const isAnnotation = rec.kind === 'annotate';
             // The server names the stored file after this one. Markup queued by an older build is a PNG.
