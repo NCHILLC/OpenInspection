@@ -143,7 +143,7 @@ describe('media-upload-queue', () => {
             onUploaded: (r, result) => { swaps.push({ rec: r, result }); },
         });
 
-        expect(summary).toEqual({ uploaded: 1, failed: 0 });
+        expect(summary).toEqual({ uploaded: 1, failed: 0, refused: 0 });
         expect(calls).toHaveLength(1);
         expect(swaps).toHaveLength(1);
         expect(swaps[0].result.key).toBe('r2/photo-123');
@@ -166,7 +166,7 @@ describe('media-upload-queue', () => {
             onUploaded: () => { onUploadedCalls += 1; },
         });
 
-        expect(summary).toEqual({ uploaded: 0, failed: 1 });
+        expect(summary).toEqual({ uploaded: 0, failed: 1, refused: 0 });
         expect(onUploadedCalls).toBe(0);
         // Record stays queued for the next drain.
         const still = await listPendingMedia('insp-1');
@@ -196,7 +196,7 @@ describe('media-upload-queue', () => {
             uploader: flaky,
             onUploaded: () => { /* noop */ },
         });
-        expect(first).toEqual({ uploaded: 2, failed: 1 });
+        expect(first).toEqual({ uploaded: 2, failed: 1, refused: 0 });
         expect(firstUploaded.sort()).toEqual(['A', 'C']);
 
         const remaining = await listPendingMedia('insp-1');
@@ -209,7 +209,7 @@ describe('media-upload-queue', () => {
             uploader: recovered,
             onUploaded: () => { /* noop */ },
         });
-        expect(second).toEqual({ uploaded: 1, failed: 0 });
+        expect(second).toEqual({ uploaded: 1, failed: 0, refused: 0 });
         expect(calls.map((r) => r.pendingId)).toEqual(['BAD']);
         expect(await listPendingMedia('insp-1')).toHaveLength(0);
     });

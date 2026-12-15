@@ -21,6 +21,9 @@ import {
     drainMediaQueue,
 } from '~/lib/collab/media-upload-queue';
 import { listPendingMedia } from '~/lib/collab/media-pending-store';
+import { waitingToUpload } from '~/lib/collab/waiting-to-upload';
+import { markPendingUploadRefused } from '~/lib/collab/photo-destination';
+import { logFieldEvent } from '~/lib/field-log';
 import {
     currentConnectionType,
     gateDrain,
@@ -53,6 +56,14 @@ export function useMediaDrain(
         // Both read the doc of the editor open when each step runs, not the one
         // open when the drain started: a slow upload outlives a closed editor.
         const currentDoc = (): Y.Doc | null => liveResultsDoc(inspectionId);
+        const markRefused = (pendingId: string, reason: 'too_large' | 'refused'): void => {
+            const live = currentDoc();
+            if (live) markPendingUploadRefused(live, pendingId, reason);
+        };
+        // A refusal noted while no editor was open still has to show on its photo.
+        void listPendingMedia(inspectionId).then((rows) => {
+            for (const r of rows) if (r.refused) markRefused(r.pendingId, r.refused);
+        });
         void drainMediaQueue({
             inspectionId,
             uploader: buildPendingMediaUploader(inspectionId, currentDoc),
@@ -60,6 +71,10 @@ export function useMediaDrain(
                 const linked = linkUploadedMedia(currentDoc(), rec, result);
                 if (linked) revokeRef.current?.(rec.pendingId);
                 return linked;
+            },
+            onRefused: (rec, reason) => {
+                logFieldEvent('network', `upload_refused:${reason}`);
+                if (rec.kind === 'photo') markRefused(rec.pendingId, reason);
             },
         });
     }, [inspectionId]);
@@ -80,7 +95,8 @@ export function useMediaDrain(
             return;
         }
         if (gate === 'wait' || askedRef.current) return;
-        void listPendingMedia(inspectionId).then((rows) => {
+        void listPendingMedia(inspectionId).then((all) => {
+            const rows = waitingToUpload(all);
             if (rows.length === 0 || askedRef.current) return;
             askedRef.current = true;
             pushToast({

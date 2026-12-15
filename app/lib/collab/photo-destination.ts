@@ -73,6 +73,41 @@ export function pendingPhotoAddress(doc: Y.Doc, pendingId: string): PhotoAddress
     }
 }
 
+/** Rewrite one pending entry wherever it is (item or defect row); `edit` null removes it. */
+function editPendingEntry(doc: Y.Doc, pendingId: string, edit: ((p: PhotoRecord) => PhotoRecord) | null): boolean {
+    const at = pendingPhotoAddress(doc, pendingId);
+    const row = at && bucket(doc, at);
+    if (!at || !row) return false;
+    doc.transact(() => {
+        if (at.defectTarget) {
+            const photos = photosAt(doc, at);
+            row.set('photos', edit
+                ? photos.map(p => (p.pendingId === pendingId ? edit(p) : p))
+                : photos.filter(p => p.pendingId !== pendingId));
+            return;
+        }
+        const arr = row.get('photos') as Y.Array<Y.Map<unknown>>;
+        const i = arr.toArray().findIndex(el => el.get('pendingId') === pendingId);
+        if (i < 0) return;
+        if (!edit) { arr.delete(i, 1); return; }
+        const next = edit(arr.get(i).toJSON() as PhotoRecord);
+        Object.entries(next).forEach(([k, v]) => arr.get(i).set(k, v));
+    });
+    return true;
+}
+
+/** Show on the photo that the server refused its upload. */
+export function markPendingUploadRefused(doc: Y.Doc, pendingId: string, reason: 'too_large' | 'refused'): boolean {
+    const at = pendingPhotoAddress(doc, pendingId);
+    if (at && photosAt(doc, at).some(p => p.pendingId === pendingId && p.uploadRefused === reason)) return true;
+    return editPendingEntry(doc, pendingId, p => ({ ...p, uploadRefused: reason }));
+}
+
+/** Remove a photo that is still uploading or was refused, wherever it sits. */
+export function removePendingPhotoEntry(doc: Y.Doc, pendingId: string): boolean {
+    return editPendingEntry(doc, pendingId, null);
+}
+
 type CompletedUpload = { key?: string; croppedKey?: string; annotatedKey?: string };
 const completed = new WeakMap<Y.Doc, Map<string, CompletedUpload>>();
 export function rememberPendingMediaUpload(doc: Y.Doc, pendingId: string, result: CompletedUpload): void {

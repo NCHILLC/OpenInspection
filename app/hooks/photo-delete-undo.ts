@@ -6,6 +6,8 @@ import {
     reorderPhotos as bindingReorderPhotos,
 } from "~/lib/collab/results-binding";
 import { m } from "~/paraglide/messages";
+import { deletePendingMedia } from "~/lib/collab/media-pending-store";
+import { removePendingPhotoEntry } from "~/lib/collab/photo-destination";
 
 /** The stored shape of one photo entry. Structural on purpose — this module
  *  moves entries around, it never reads their fields. */
@@ -49,6 +51,11 @@ export function deletePhotoWithUndo(d: DeletePhotoWithUndoDeps): void {
     const { collabDoc, findingKey, sectionId, itemId, activeUnitId, index, photos, patchItemPhotos } = d;
     const entry = photos[index];
     if (!entry) return;
+    // No key yet (still uploading, or refused): a saved photo with a queued crop keeps its Undo.
+    if (typeof entry.pendingId === "string" && entry.pendingUpload && !entry.key) {
+        deletePendingPhoto(d, entry.pendingId);
+        return;
+    }
     const keysBefore = photos.map((p) => p.key);
     const docKey = entry.key;
 
@@ -74,4 +81,19 @@ export function deletePhotoWithUndo(d: DeletePhotoWithUndoDeps): void {
             }
         },
     });
+}
+
+/**
+ * A photo still uploading, or refused, has no key: it is found by its pending id,
+ * and its local copy goes with it so the queue stops counting and retrying it.
+ * No Undo: the bytes are gone, and taking the photo again is the way back.
+ */
+export function deletePendingPhoto(
+    d: Pick<DeletePhotoWithUndoDeps, "collabDoc" | "itemId" | "patchItemPhotos">,
+    pendingId: string,
+): void {
+    d.patchItemPhotos(d.itemId, (list) => list.filter((p) => p.pendingId !== pendingId));
+    if (d.collabDoc) removePendingPhotoEntry(d.collabDoc, pendingId);
+    void deletePendingMedia(pendingId);
+    pushToast({ message: m.media_photo_deleted(), variant: "neutral", durationMs: 3000 });
 }

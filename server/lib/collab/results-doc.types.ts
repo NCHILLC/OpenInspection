@@ -54,6 +54,11 @@ export interface PhotoEntry {
      * editor shows the local derivative preview until the upload drains.
      */
     pendingKind?:    'photo' | 'crop' | 'annotate';
+    /**
+     * The server refused this pending upload, so it will never finish: the
+     * editor says why on the photo, and deleting it clears the local copy too.
+     */
+    uploadRefused?:  'too_large' | 'refused';
 }
 
 /** Toggle-state for a single canned information or limitation comment. */

@@ -21,7 +21,7 @@ import { queueDerivative } from "~/lib/collab/queue-derivative";
 import { getPendingMedia } from "~/lib/collab/media-pending-store";
 import { pushToast } from "~/hooks/useToast";
 import { m } from "~/paraglide/messages";
-import { deletePhotoWithUndo } from "./photo-delete-undo";
+import { deletePendingPhoto, deletePhotoWithUndo } from "./photo-delete-undo";
 import { movePhotoEntries, pendingPhotoIds, type PhotoDestination, type PhotoMoveTarget } from "~/lib/collab/photo-destination";
 
 /**
@@ -342,6 +342,9 @@ export function usePhotoOps(ctx: {
       const keys = indices
         .map((i) => snapshot[i]?.key)
         .filter((k): k is string => !!k);
+      for (const p of indices.map((i) => snapshot[i])) {
+        if (p?.pendingId && p.pendingUpload && !p.key) deletePendingPhoto({ collabDoc, itemId, patchItemPhotos }, p.pendingId);
+      }
       patchItemPhotos(itemId, (photos) => photos.filter((_, i) => !indices.includes(i)));
       if (collabDoc && fk) for (const key of keys) bindingRemovePhoto(collabDoc, fk, key);
     },

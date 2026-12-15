@@ -4,6 +4,7 @@ import type { PublishBlockingDefect, PublishReadiness } from "../../lib/types";
 import { DEFECT_TRADE_OPTIONS, type DefectTrade } from "../../lib/defect-fields";
 import { STANDARD_LOCATION_IDS } from "../../lib/defect-locations";
 import { listPendingMedia } from "~/lib/collab/media-pending-store";
+import { waitingToUpload } from "~/lib/collab/waiting-to-upload";
 import { INSPECTION_STATUS } from "~/lib/status";
 import { locationLabel } from "./DefectFieldsRow";
 import type { IsnSync, PublishExtras } from "./PublishModal";
@@ -68,7 +69,7 @@ export function PhoneFinishScreen(p: PhoneFinishScreenProps) {
     useEffect(() => {
         if (!p.open) return;
         setReadiness(null); setFills({}); setDone(null); setMode("now"); setLaterAsked(false);
-        void listPendingMedia(p.inspectionId).then((rows) => setPending(rows.length));
+        void listPendingMedia(p.inspectionId).then((rows) => setPending(waitingToUpload(rows).length));
         // Same BFF route the desktop pre-flight reads. A failed check does not block, as there.
         fetch(`/resources/publish-readiness?id=${encodeURIComponent(p.inspectionId)}`, { credentials: "include" })
             .then((r) => (r.ok ? r.json() as Promise<{ readiness: PublishReadiness | null }> : null))
