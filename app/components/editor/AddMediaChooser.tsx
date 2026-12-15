@@ -7,9 +7,12 @@ export interface AddMediaChooserProps {
  /** "Add from library" — opens the multi-select library input (Task 16). */
  onAddFromLibrary: () => void;
  onPickVideo: () => void;
+ /** "From this inspection" — copy photos already on the inspection here. Needs a connection: the server copies the files. */
+ onFromInspection?: () => void;
 }
 
-export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPickVideo }: AddMediaChooserProps) {
+export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPickVideo, onFromInspection }: AddMediaChooserProps) {
+ const offline = typeof navigator !== "undefined" && navigator.onLine === false;
  return (
  <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={m.editor_addmedia_title()}>
   <button
@@ -20,7 +23,7 @@ export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPick
   />
   <div className="relative w-full max-w-md rounded-t-2xl bg-ih-bg-card p-4 shadow-ih-popover">
    <h2 className="mb-3 text-[15px] font-bold text-ih-fg-1">{m.editor_addmedia_title()}</h2>
-   <div className="grid grid-cols-3 gap-3">
+   <div className={`grid gap-3 ${onFromInspection ? "grid-cols-2" : "grid-cols-3"}`}>
     <button
      type="button"
      onClick={onTakePhoto}
@@ -35,21 +38,27 @@ export function AddMediaChooser({ onClose, onTakePhoto, onAddFromLibrary, onPick
     >
      {m.editor_addmedia_add_from_library()}
     </button>
-    {(() => {
-     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-     return (
-      <button
-       type="button"
-       disabled={offline}
-       onClick={onPickVideo}
-       title={offline ? m.editor_addmedia_video_offline_title() : undefined}
-       className="min-h-[44px] rounded-xl border border-ih-border bg-ih-bg-muted px-2 py-3 text-center text-[16px] font-bold leading-tight text-ih-fg-1 hover:border-ih-primary disabled:opacity-40"
-      >
-       {m.editor_addmedia_video()}
-       {offline && <span className="mt-1 block text-[13px] font-normal text-ih-fg-3">{m.editor_addmedia_requires_connection()}</span>}
-      </button>
-     );
-    })()}
+    <button
+     type="button"
+     disabled={offline}
+     onClick={onPickVideo}
+     title={offline ? m.editor_addmedia_video_offline_title() : undefined}
+     className="min-h-[44px] rounded-xl border border-ih-border bg-ih-bg-muted px-2 py-3 text-center text-[16px] font-bold leading-tight text-ih-fg-1 hover:border-ih-primary disabled:opacity-40"
+    >
+     {m.editor_addmedia_video()}
+     {offline && <span className="mt-1 block text-[13px] font-normal text-ih-fg-3">{m.editor_addmedia_requires_connection()}</span>}
+    </button>
+    {onFromInspection && (
+     <button
+      type="button"
+      disabled={offline}
+      onClick={onFromInspection}
+      className="min-h-[44px] rounded-xl border border-ih-border bg-ih-bg-muted px-2 py-3 text-center text-[16px] font-bold leading-tight text-ih-fg-1 hover:border-ih-primary disabled:opacity-40"
+     >
+      {m.editor_addmedia_from_inspection()}
+      {offline && <span className="mt-1 block text-[13px] font-normal text-ih-fg-3">{m.editor_addmedia_requires_connection()}</span>}
+     </button>
+    )}
    </div>
   </div>
  </div>

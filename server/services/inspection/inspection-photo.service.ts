@@ -15,6 +15,7 @@ import { InspectionSubService } from './base';
 import { templateSnapshotSectionsOrNone } from './shared';
 import type { InspectionService } from '../inspection.service';
 import { r2Keys } from '../../lib/r2-keys';
+import { copyPhotoFiles, type PhotoFiles } from '../../lib/media/copy-photo';
 import { readResultsDataOrEmpty, requireResultsData, resolveLegacyPhotoTarget } from '../../lib/inspection/report-results';
 
 const extFromName = (n: string) => (n.split('.').pop() || 'bin').toLowerCase();
@@ -108,6 +109,13 @@ export class InspectionPhotoService extends InspectionSubService {
         const key = r2Keys.inspectionPhoto(tenantId, id, mediaId, ext);
         await this.putPhoto(this.r2, key, file);
         return key;
+    }
+
+    /** A photo already on this inspection, copied to new files so it can be added to a second place. */
+    async copyPhoto(id: string, tenantId: string, source: PhotoFiles): Promise<PhotoFiles> {
+        if (!this.r2) throw Errors.BadRequest('Storage not available');
+        await this.facade.getInspection(id, tenantId); // Ownership check
+        return copyPhotoFiles(this.r2, tenantId, id, source);
     }
 
     /**

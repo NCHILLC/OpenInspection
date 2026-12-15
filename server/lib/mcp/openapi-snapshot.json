@@ -1244,6 +1244,36 @@
     "description": "Records a granted SMS consent event (captured_via=optin_link) for the contact encoded in the token. Idempotent — confirming twice simply appends a second granted event."
   },
   {
+    "operationId": "copyInspectionPhoto",
+    "method": "POST",
+    "pathTemplate": "/api/inspections/{id}/photos/copy",
+    "scopes": [
+      "write"
+    ],
+    "tag": "inspections",
+    "tier": "extended",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Inspection id the photo belongs to.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Inspection id the photo belongs to."
+          }
+        }
+      ],
+      "body": {
+        "$ref": "#/components/schemas/CopyPhotoRequest"
+      }
+    },
+    "summary": "Copy an inspection photo for reuse elsewhere",
+    "description": "Copies a photo's stored files (original, crop and markup) in this inspection's photos folder to new files, and returns their keys. The copy is independent: deleting or editing it leaves the original as it was."
+  },
+  {
     "operationId": "correctInspectionPaySplit",
     "method": "POST",
     "pathTemplate": "/api/inspections/{id}/pay-splits/{splitId}/corrections",
