@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { nextItemTarget, nextUnratedSection } from "~/lib/next-item";
 
@@ -34,7 +34,7 @@ export interface EditorUrlNav {
     nextLabel: string | undefined;
     /** On a list screen, the first unrated item in that checklist ("Roof › Chimney" on the progress card). */
     nextItemLabel: string | undefined;
-    /** Up one level — pops real history where there is any to pop. */
+    /** Up one level of the structure: item to its section's items, items to sections, sections out of the editor. */
     goUp: () => void;
 }
 
@@ -90,14 +90,6 @@ export function useEditorUrlNav({
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
 
-    /**
-     * How many stack entries THIS session pushed. `goUp` pops real history when
-     * it can, so the back button and the on-screen back chevron agree; at zero
-     * (someone opened a deep link cold) there is nothing to pop and it rewrites
-     * the params instead of walking off the site.
-     */
-    const pushedDepth = useRef(0);
-
     const currentSectionId = sections[currentSectionIdx]?.id ?? null;
 
     /** Params this state would produce, as a plain record. */
@@ -138,7 +130,6 @@ export function useEditorUrlNav({
     const goToSection = useCallback(
         (sectionId: string) => {
             if (sections.findIndex((s) => s.id === sectionId) < 0) return;
-            pushedDepth.current += 1;
             setSearchParams(paramsForState(sectionId, null), { preventScrollReset: true });
         },
         [sections, setSearchParams, paramsForState],
@@ -154,7 +145,6 @@ export function useEditorUrlNav({
     const goToItemIn = useCallback(
         (sectionId: string, itemId: string) => {
             if (sections.findIndex((s) => s.id === sectionId) < 0) return;
-            pushedDepth.current += 1;
             setSearchParams(paramsForState(sectionId, itemId), { preventScrollReset: true });
         },
         [sections, setSearchParams, paramsForState],
@@ -162,7 +152,6 @@ export function useEditorUrlNav({
 
     const goToItem = useCallback(
         (itemId: string) => {
-            pushedDepth.current += 1;
             setSearchParams(paramsForState(currentSectionId, itemId), { preventScrollReset: true });
         },
         [currentSectionId, setSearchParams, paramsForState],
@@ -198,22 +187,19 @@ export function useEditorUrlNav({
         // so the chevron looks dead and the inspector cannot get out. Leaving
         // the editor is the only thing "up" can mean from the section list.
         if (!searchParams.get("item") && !searchParams.get("section")) {
-            pushedDepth.current = 0;
             void navigate("/inspections");
             return;
         }
-        if (pushedDepth.current > 0) {
-            pushedDepth.current -= 1;
-            void navigate(-1);
-            return;
-        }
-        // Cold deep link: no entry of ours to pop, so rewrite one level up.
+        // Always one level up the structure, never a history pop: after Next or a
+        // search jump, history-back landed on the previous item, not the section's
+        // item list (first real inspection, 2026-12-14). A push, so the phone's own
+        // back button still returns to the item.
         if (searchParams.get("item")) {
-            setSearchParams(paramsForState(currentSectionId, null), { replace: true, preventScrollReset: true });
+            setSearchParams(paramsForState(currentSectionId, null), { preventScrollReset: true });
             return;
         }
         if (searchParams.get("section")) {
-            setSearchParams(paramsForState(null, null), { replace: true, preventScrollReset: true });
+            setSearchParams(paramsForState(null, null), { preventScrollReset: true });
             return;
         }
         void navigate("/inspections");
