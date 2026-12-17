@@ -100,6 +100,12 @@ describe("searchReport — state filters read the inspection, not the template",
         expect(out[0].items[0].itemId).toBe("i_covering");
     });
 
+    it("Flagged also finds an item whose only flag is on an inspector-added defect", () => {
+        const added = (itemId: string) => (itemId === "i_heater" ? { customComments: { defects: [{ flagged: true }] } } : undefined);
+        const out = searchReport(SECTIONS, added, { text: "", flaggedOnly: true });
+        expect(out.flatMap((s) => s.items.map((i) => i.itemId))).toEqual(["i_heater"]);
+    });
+
     // The question "what did I flag?" has no search text in it.
     it("returns items for a state filter with an empty query", () => {
         expect(countSearchResults(searchReport(SECTIONS, withState, { text: "", flaggedOnly: true }))).toBe(1);

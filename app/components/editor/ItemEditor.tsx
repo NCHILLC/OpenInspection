@@ -39,7 +39,7 @@ import type { ItemAttribute } from "../../lib/types";
 import { shouldTriggerSlash } from "../../lib/slash-trigger";
 import { findRatingLevel, ratingForFindingsActivation, FALLBACK_RATING_LEVELS, type EditorRatingLevel } from "../../lib/rating-levels";
 import { findRatingContradictions } from "../../lib/contradiction-lint";
-import { filterCannedEntries, deriveDefectTitle, type CustomDefect, type CustomDefectCategory } from "../../lib/custom-defects";
+import { filterCannedEntries, deriveDefectTitle, type CustomDefect, type CustomDefectCategory, type CustomDefectPatch } from "../../lib/custom-defects";
 import type { DefectTrade } from "../../lib/defect-fields";
 import { ItemHeading } from "./ItemHeading";
 import { FollowupPanel, hasCarriedBaseline } from "./FollowupPanel";
@@ -78,7 +78,7 @@ interface ItemEditorProps {
   *  (best-effort; failure must not block the defect itself). */
  onSaveDefectToLibrary?: (input: { title: string; comment: string; category: CustomDefectCategory }) => void;
  onToggleCustomDefect?: (customId: string, included: boolean) => void;
- onCustomDefectFields?: (customId: string, patch: { location: string | null }) => void;
+ onCustomDefectFields?: (customId: string, patch: CustomDefectPatch) => void;
  /** FE-3 — open the photo picker targeting a specific defect row; `"camera"` opens the in-app camera directly. */
  onAddDefectPhoto?: (target: { kind: "canned" | "custom"; id: string }, name?: string, open?: "camera") => void;
  /** Open the defect-scoped MediaViewer at one of a defect's own photos. */

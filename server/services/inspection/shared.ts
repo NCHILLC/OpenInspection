@@ -222,7 +222,7 @@ export function sanitizeDefectStates(data: Record<string, unknown>): void {
         if (Array.isArray(customDefects)) {
             for (const c of customDefects as Array<Record<string, unknown>>) {
                 if (!c || typeof c !== 'object') continue;
-                deleteRepairPriceKeys(c);
+                deleteRepairPriceKeys(c); sanitizeFlagged(c);
                 // Same field, same vocabulary, same PATCH as the canned rows
                 // below — so, the same rule. This is the only check between the
                 // client and the JSON blob.
