@@ -5,6 +5,33 @@ import { DEFECT_TRADE_OPTIONS, type DefectTrade } from "../../lib/defect-fields"
 import { DictationButton } from "./DictationButton";
 import { m } from "~/paraglide/messages";
 
+/** The category picker, shared by the add form and a saved defect's row. */
+export function CustomDefectCategorySelect({ value, categories, onChange }: {
+  value: CustomDefectCategory;
+  categories?: Array<{ id: string; name: string }>;
+  onChange: (value: CustomDefectCategory) => void;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as CustomDefectCategory)}
+      aria-label={m.editor_customdefect_category_aria()}
+      className="h-8 min-w-0 max-w-full px-2 rounded-lg border border-ih-border bg-ih-bg-card text-[15px] outline-none"
+    >
+      <option value="safety">{m.editor_customdefect_category_safety()}</option>
+      <option value="recommendation">{m.editor_customdefect_category_recommendation()}</option>
+      <option value="maintenance">{m.editor_customdefect_category_maintenance()}</option>
+      {/* IA-59 — tenant's configured categories, minus the three built-ins
+          (matched by name, case-insensitive) so nothing shows up twice. */}
+      {(categories ?? [])
+        .filter((c) => !BUILT_IN_DEFECT_CATEGORIES.includes(c.name.trim().toLowerCase() as (typeof BUILT_IN_DEFECT_CATEGORIES)[number]))
+        .map((c) => (
+          <option key={c.id} value={c.id}>{c.name}</option>
+        ))}
+    </select>
+  );
+}
+
 export interface CustomDefectFormProps {
   title: string;
   comment: string;
@@ -78,23 +105,7 @@ export function CustomDefectForm({
         />
       </div>
       <div className="flex items-center flex-wrap gap-2">
-        <select
-          value={category}
-          onChange={(e) => onCategoryChange(e.target.value as CustomDefectCategory)}
-          aria-label={m.editor_customdefect_category_aria()}
-          className="h-8 px-2 rounded-lg border border-ih-border bg-ih-bg-card text-[15px] outline-none"
-        >
-          <option value="safety">{m.editor_customdefect_category_safety()}</option>
-          <option value="recommendation">{m.editor_customdefect_category_recommendation()}</option>
-          <option value="maintenance">{m.editor_customdefect_category_maintenance()}</option>
-          {/* IA-59 — tenant's configured categories, minus the three built-ins
-              (matched by name, case-insensitive) so nothing shows up twice. */}
-          {(categories ?? [])
-            .filter((c) => !BUILT_IN_DEFECT_CATEGORIES.includes(c.name.trim().toLowerCase() as (typeof BUILT_IN_DEFECT_CATEGORIES)[number]))
-            .map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-        </select>
+        <CustomDefectCategorySelect value={category} categories={categories} onChange={onCategoryChange} />
         {/* IA-85 — same vocabulary and same control as the canned defect row
             (DefectFieldsRow), so one list of defects reads as one list.
             The PLACEHOLDER differs on purpose: the canned row prints a visible
