@@ -136,6 +136,8 @@ describe("public booking — the date field", () => {
     });
 
     it("echoes the chosen date with its weekday, in the page's language", async () => {
+        // A fixed clock: the date below went into the past on 2026-12-17 and the field refuses past dates.
+        vi.setSystemTime(new Date("2026-12-01T12:00:00"));
         const field = await walkToScheduleStep();
         setDate(field, "2026-12-16");
         await act(async () => { await vi.advanceTimersByTimeAsync(500); });
