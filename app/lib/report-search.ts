@@ -54,17 +54,17 @@ export interface ReportSearchQuery {
     incompleteOnly?: boolean;
 }
 
-type ResultLike = { rating?: unknown; value?: unknown; tabs?: Partial<Record<ReportSearchKind, Array<{ cannedId: string; flagged?: boolean }>>> };
+type ResultLike = { rating?: unknown; value?: unknown; tabs?: Partial<Record<ReportSearchKind, Array<{ cannedId: string; flagged?: boolean }>>>; customComments?: { defects?: Array<{ flagged?: boolean }> } };
 
 const norm = (s: string) => s.toLowerCase().trim();
 
-/** Does any of this item's recorded canned state carry the follow-up flag? */
+/** Does any of this item's recorded canned state or added defect carry the follow-up flag? */
 function isFlagged(result: ResultLike | undefined): boolean {
-    if (!result?.tabs) return false;
+    if (!result) return false;
     for (const kind of REPORT_SEARCH_KINDS) {
-        if ((result.tabs[kind] ?? []).some((row) => row.flagged)) return true;
+        if ((result.tabs?.[kind] ?? []).some((row) => row.flagged)) return true;
     }
-    return false;
+    return (result.customComments?.defects ?? []).some((c) => c.flagged);
 }
 
 /**

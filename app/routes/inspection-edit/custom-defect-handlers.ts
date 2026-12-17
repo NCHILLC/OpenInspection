@@ -1,11 +1,11 @@
-import { makeCustomDefect } from "~/lib/custom-defects";
+import { makeCustomDefect, type CustomDefectPatch } from "~/lib/custom-defects";
 import type { CannedDefect } from "~/components/editor-shared/canned-comment-types";
 import type { CollabFindingsApi } from "~/lib/collab/collab-findings-api";
 
 type Where = { sectionId: string; itemId: string } | null;
 
 /**
- * The item editor's Copy button and a custom defect's location field.
+ * The item editor's Copy button and the in-place edits on a custom defect's row.
  *
  * Copy makes a custom defect from a template one, tagged with the original's
  * id so the editor lists it directly under that defect (it used to land at the
@@ -23,10 +23,12 @@ export function customDefectHandlers(findings: Pick<CollabFindingsApi, "addCusto
             findings.addCustomDefect(at.sectionId, at.itemId, { ...d, comment: d.comment ?? "" });
             return d.id;
         },
-        onCustomDefectFields: (customId: string, patch: { location: string | null }) => {
+        onCustomDefectFields: (customId: string, patch: CustomDefectPatch) => {
             const at = where();
-            // Merges onto the existing entry (keyed by id); "" clears, as a template defect's field does.
-            if (at) findings.addCustomDefect(at.sectionId, at.itemId, { id: customId, location: patch.location ?? "" });
+            if (!at) return;
+            // Merges onto the existing entry (keyed by id); a location of "" clears, as a template defect's field does.
+            const { location, ...rest } = patch;
+            findings.addCustomDefect(at.sectionId, at.itemId, { id: customId, ...rest, ...(location !== undefined ? { location: location ?? "" } : {}) });
         },
     };
 }

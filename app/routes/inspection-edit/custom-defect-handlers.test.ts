@@ -30,4 +30,17 @@ describe("customDefectHandlers", () => {
       ["roof", "gutters", { id: "c1", location: "" }],
     ]);
   });
+
+  it("writes a category, comment or flag change alone, never touching the location", () => {
+    const addCustomDefect = vi.fn();
+    const h = customDefectHandlers({ addCustomDefect }, () => at);
+    h.onCustomDefectFields("c1", { category: "safety" });
+    h.onCustomDefectFields("c1", { comment: "Reworded." });
+    h.onCustomDefectFields("c1", { flagged: true });
+    expect(addCustomDefect.mock.calls).toEqual([
+      ["roof", "gutters", { id: "c1", category: "safety" }],
+      ["roof", "gutters", { id: "c1", comment: "Reworded." }],
+      ["roof", "gutters", { id: "c1", flagged: true }],
+    ]);
+  });
 });

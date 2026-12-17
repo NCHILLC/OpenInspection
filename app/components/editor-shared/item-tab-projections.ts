@@ -100,7 +100,8 @@ export function getFlaggedMap(result: ResultLike, tabName: CannedTabId): Map<str
  */
 export function hasFlaggedComment(result: ResultLike): boolean {
     const tabs = (result.tabs as Record<string, Array<{ flagged?: boolean }>> | undefined) ?? {};
-    return Object.values(tabs).some((entries) => entries?.some((s) => s.flagged));
+    const custom = (result.customComments as { defects?: Array<{ flagged?: boolean }> } | undefined)?.defects ?? [];
+    return Object.values(tabs).some((entries) => entries?.some((s) => s.flagged)) || custom.some((c) => c.flagged);
 }
 
 /**

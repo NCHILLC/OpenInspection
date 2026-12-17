@@ -34,7 +34,12 @@ export interface CustomDefect {
   /** Set on a copy made from a template defect (the row's Copy button): the
    *  editor lists the copy directly under that defect instead of at the end. */
   sourceCannedId?: string;
+  /** The "needs follow-up" marker, as on a template defect. No report meaning. */
+  flagged?: boolean;
 }
+
+/** The fields a saved custom defect's row edits in place (merged onto it by id). */
+export type CustomDefectPatch = { location?: string | null; category?: CustomDefectCategory; comment?: string; flagged?: boolean };
 
 export interface CannedEntryLike {
   id: string;

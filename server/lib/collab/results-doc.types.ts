@@ -123,6 +123,8 @@ export interface CustomCommentEntry {
     /** Editor-only: the template defect this entry was copied from, so the
      *  editor lists the copy under it. The report does not read it. */
     sourceCannedId?: string;
+    /** Inspector-set "needs follow-up" marker, as on `DefectState`. No report meaning. */
+    flagged?: boolean;
 }
 
 /**
