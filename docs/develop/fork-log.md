@@ -20,6 +20,12 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Booking date test clock, and the vite advisory — 2026-12-17
+
+The weekday echo test typed the fixed date 2026-12-16 without fixing today's date, so from 2026-12-17 the page rightly refused it as past and web unit shard 4/4 failed on every run. Upstream fixed the same test in `534f07733` (inside its hub-ui commit) by computing a Wednesday a week or more ahead. **Done differently:** that version builds the day in local time and reads it back in UTC, so on a US clock late in the evening it picks a Thursday. Here the test pins today to 2026-12-01 and keeps its date and both expectations. A later take of `534f07733` conflicts in this test: keep this version.
+
+Same day, the pre-push advisory gate refused every push for GHSA-p4f5-76q4-ffq7 (critical, published 2026-12-16: vite 8.3.0 to 8.3.6 let a network-exposed dev server run remote code). `vite` 8.3.5 to 8.3.7, the first patched release; lockfile updated in place on Linux (`npm install --package-lock-only`), "linux" entries 91 before and after. Upstream is on 8.4.2; the patch is enough here. The test fix and this bump rode in one PR: neither could pass alone.
+
 ## Small takes, and the rest of the Dec 3 list — 2026-12-14
 
 Hand-ported, because upstream's versions live in `packages/field-ui`:

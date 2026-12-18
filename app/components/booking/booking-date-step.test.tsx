@@ -136,6 +136,8 @@ describe("public booking — the date field", () => {
     });
 
     it("echoes the chosen date with its weekday, in the page's language", async () => {
+        // Pin today before 2026-12-16: on 2026-12-17 the unpinned date went past and was refused.
+        vi.setSystemTime(new Date(2026, 11, 1, 12));
         const field = await walkToScheduleStep();
         setDate(field, "2026-12-16");
         await act(async () => { await vi.advanceTimersByTimeAsync(500); });
