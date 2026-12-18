@@ -5,6 +5,7 @@ import { wallClockToEpochMs, resolveTenantTimeZone } from '../../lib/tz';
 import { logger } from '../../lib/logger';
 import type { EmailService } from '../email.service';
 import type { Constructor } from './shared';
+import { ruleHoldReason } from './rule-hold';
 import type { AutomationBase, HasEvaluateConditions, HasDeliverSms } from './shared';
 import type { SmsRuntime } from './sms';
 import type { ManagedSendGateEnv } from '../../lib/sms/managed-send-gate';
@@ -55,7 +56,7 @@ export const FLUSH_SELECTION = {
         clientContactId: contacts.id, clientName: contacts.name,
         propertyAddress: inspections.propertyAddress, date: inspections.date,
         status: inspections.status, reportStatus: inspections.reportStatus,
-        paymentStatus: inspections.paymentStatus,
+        paymentStatus: inspections.paymentStatus, referenceNumber: inspections.referenceNumber,
     },
 } as const;
 
@@ -283,6 +284,12 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
 
             for (const { log, automation, inspection, tenant } of pending) {
                 try {
+                    const held = automation ? ruleHoldReason(automation, inspection) : null;
+                    if (held) {
+                        await db.update(automationLogs).set({ status: 'skipped', error: held })
+                            .where(eq(automationLogs.id, log.id));
+                        continue;
+                    }
                     // A ruleless row has no conditions to re-check — there is no
                     // rule to have carried any. Skipping the call is not a
                     // shortcut: passing a null through would make every

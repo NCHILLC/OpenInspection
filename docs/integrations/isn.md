@@ -172,6 +172,15 @@ looking exactly like a wrong key.
 ISN treats the newest report on an order as the one it emails and downloads,
 so each publish adding a row is intended.
 
+### Who emails whom
+
+ISN emails the client and the agents about an ISN order; this app does not.
+For an inspection with a Reference Number, every automation rule addressed to
+a client or agent (recipient "role" or "all") is skipped when its email would
+go out, and the delivery log shows it as skipped with the reason
+`ISN order: ISN emails clients and agents`. Rules addressed to the inspector or
+staff still send. Inspections created from ISN also send no booking emails.
+
 ### This app's gates still apply
 
 The link is this app's own report link, so this app's agreement, payment and
