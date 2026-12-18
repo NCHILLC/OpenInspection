@@ -15,7 +15,7 @@
 
 import { logFieldEvent } from "~/lib/field-log";
 import type * as Y from 'yjs';
-import { cloneSource } from '../../hooks/findings/shared';
+import { cloneSource, findingKey } from '../../hooks/findings/shared';
 import type {
     AttachedRepairItem,
     CustomCommentEntry,
@@ -75,7 +75,7 @@ export interface CollabFindingsDeps {
  */
 export interface CollabFindingsApi {
     getResult: (itemId: string, sectionId?: string) => Record<string, unknown>;
-    setRating: (sectionId: string, itemId: string, rating: string | null) => void;
+    setRating: (sectionId: string, itemId: string, rating: string | null, mode?: "ifBlank") => void;
     setNotes: (sectionId: string, itemId: string, notes: string) => void;
     commitNotes: (sectionId: string, itemId: string, notes: string) => void;
     setItemValue: (sectionId: string, itemId: string, value: unknown) => void;
@@ -172,7 +172,9 @@ export function buildCollabFindingsApi(doc: Y.Doc, deps: CollabFindingsDeps): Co
     // into every write binding so a non-null unit keys ONLY that unit's finding.
     const unit = deps.activeUnitId ?? null;
 
-    const setRating = (sectionId: string, itemId: string, rating: string | null): void => {
+    const setRating: CollabFindingsApi["setRating"] = (sectionId, itemId, rating, mode) => {
+        // A queued comment may replay after another device has supplied a rating.
+        if (mode === "ifBlank" && doc.getMap<Y.Map<unknown>>("results").get(findingKey(unit, sectionId, itemId))?.get("rating")) return;
         bindingSetRating(doc, sectionId, itemId, rating, unit);
         logFieldEvent('action', 'rating');
         setDirty(true);

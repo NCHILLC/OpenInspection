@@ -56,6 +56,10 @@ export function echoQueuedWrite(
         case 'commitNotes':
             return echoFinding(setResults, unit, args[0], args[1], { notes: args[2] });
         case 'setRating':
+            if (args[3] === "ifBlank") {
+                return echoFinding(setResults, unit, args[0], args[1], current =>
+                    current.rating || !args[2] ? current : { ...current, rating: args[2] });
+            }
             return echoFinding(setResults, unit, args[0], args[1], { rating: args[2] });
         case 'setItemValue':
             return echoFinding(setResults, unit, args[0], args[1], { value: args[2] });

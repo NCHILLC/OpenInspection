@@ -8,6 +8,7 @@ import { makeCustomDefect } from "~/lib/custom-defects";
 import { useInspectionState, type InspectionSchema, type ItemFilter } from "~/hooks/useInspection";
 import { useDisplayLocale } from "~/hooks/useSessionContext";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
+import { useCommentRatings } from "./inspection-edit/useCommentRatings";
 import { useFindings, type AttachedRepairItem } from "~/hooks/useFindings";
 import { usePhotoOps } from "~/hooks/usePhotoOps";
 import { useDefectPhotoOps } from "~/hooks/useDefectPhotoOps";
@@ -306,7 +307,7 @@ export default function InspectionEditPage() {
  /* Findings (CRUD) */
  /* ---------------------------------------------------------------- */
 
- const findings = useFindings(state.results, state.setResults, fetcher, {
+ const rawFindings = useFindings(state.results, state.setResults, fetcher, {
  sectionIdForItem: state.sectionIdForItem,
  setDirty: state.setDirty,
  setSaveStatus: state.setSaveStatus,
@@ -318,6 +319,7 @@ export default function InspectionEditPage() {
     // Phase U (Batch C1) — scope every read/write to the active unit (null = _default).
     activeUnitId,
  });
+ const { findings, ratingPrompt } = useCommentRatings(rawFindings, state.ratingLevels, activeUnitId, state.findItemById);
 
  /* ---------------------------------------------------------------- */
  /* Inspection prefs (tenant clone scope, auto-advance delay, pinned tags) */
@@ -1649,6 +1651,7 @@ export default function InspectionEditPage() {
  const mediaOverlaysEl = (
  <>
  {addMediaOverlaysEl}
+ {ratingPrompt}
  {presence.status === "expired" && <SessionExpiredScreen />}
  {/* In-app capture screen — stays open across shots; every frame is queued
   * as it is taken. Falls back to the OS camera input if the browser refuses
