@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Inspection photo total — 2026-12-18 (#202)
+
+Ported the distinct stored-key count from upstream `09f6d5e61` without moving the editor. This fork also counts photos on included canned and custom comments. The phone summary and Photos badge share the count. See [the photo count specification](../../specs/inspection-photo-count.md).
+
 ## Booking date test clock, and the vite advisory — 2026-12-17
 
 The weekday echo test typed the fixed date 2026-12-16 without fixing today's date, so from 2026-12-17 the page rightly refused it as past and web unit shard 4/4 failed on every run. Upstream fixed the same test in `534f07733` (inside its hub-ui commit) by computing a Wednesday a week or more ahead. **Done differently:** that version builds the day in local time and reads it back in UTC, so on a US clock late in the evening it picks a Thursday. Here the test pins today to 2026-12-01 and keeps its date and both expectations. A later take of `534f07733` conflicts in this test: keep this version.

@@ -30,6 +30,7 @@ import { haptic, HAPTIC_TAP } from "~/lib/haptics";
 import { VersionHistoryPanel } from "~/components/collab/VersionHistoryPanel";
 import type { ResultsProjection } from "../../server/lib/collab/results-doc.types";
 import { SectionRail } from "~/components/editor-shared/SectionRail";
+import { countInspectionPhotos } from "~/components/editor/checklist-photos";
 import { InspectionProgressCard } from "~/components/editor/InspectionProgressCard";
 import { InspectionHero } from "~/components/editor/InspectionHero";
 import { EditorHeader } from "~/components/editor/EditorHeader";
@@ -382,14 +383,7 @@ export default function InspectionEditPage() {
 
  // Whole-inspection photo count for the Photos tab badge (P3). Sums per-item
  // result.photos across the results map.
- const inspectionPhotoCount = useMemo(() => {
- let n = 0;
- for (const value of Object.values(state.results)) {
- const photos = (value as Record<string, unknown> | null)?.photos;
- if (Array.isArray(photos)) n += photos.length;
- }
- return n;
- }, [state.results]);
+ const inspectionPhotoCount = useMemo(() => countInspectionPhotos(state.results), [state.results]);
 
  const locationSuggestions = useMemo(() => {
  const set = new Set<string>();
