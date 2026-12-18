@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Rating new comments — 2026-12-18 (#203)
+
+Fork decision. Extend the Findings button's inspected default to newly included defects. Prompt on information and limitations and preserve explicit ratings during replay. See [comment ratings](../../specs/comment-ratings.md). Upstream moved the hooks into field-ui without this rule.
+
 ## Inspection photo total — 2026-12-18 (#202)
 
 Ported the distinct stored-key count from upstream `09f6d5e61` without moving the editor. This fork also counts photos on included canned and custom comments. The phone summary and Photos badge share the count. See [the photo count specification](../../specs/inspection-photo-count.md).
