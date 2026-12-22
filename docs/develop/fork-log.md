@@ -32,6 +32,10 @@ Fork decision. Extend the Findings button's inspected default to newly included 
 
 Ported the distinct stored-key count from upstream `09f6d5e61` without moving the editor. This fork also counts photos on included canned and custom comments. The phone summary and Photos badge share the count. See [the photo count specification](../../specs/inspection-photo-count.md).
 
+## Rating tiles keep their abbreviation at 320px — 2026-12-21 (#217)
+
+Fork fix. The `md` and `touch` tiles use 4px side padding. **Done differently** from upstream `39e526405`, which wraps full labels in a 2x2 grid: this fork pins the strip in a 56px band beside the camera button, so a second row would cover the page.
+
 ## Booking date test clock, and the vite advisory — 2026-12-17
 
 The weekday echo test typed the fixed date 2026-12-16 without fixing today's date, so from 2026-12-17 the page rightly refused it as past and web unit shard 4/4 failed on every run. Upstream fixed the same test in `534f07733` (inside its hub-ui commit) by computing a Wednesday a week or more ahead. **Done differently:** that version builds the day in local time and reads it back in UTC, so on a US clock late in the evening it picks a Thursday. Here the test pins today to 2026-12-01 and keeps its date and both expectations. A later take of `534f07733` conflicts in this test: keep this version.
