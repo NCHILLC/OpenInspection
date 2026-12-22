@@ -11,6 +11,12 @@ describe("shared formatter", () => {
       .toContain("julio");
   });
 
+  it("keeps a civil date on its own day in every zone", () => {
+    for (const timeZone of ["America/New_York", "Asia/Tokyo", undefined]) {
+      expect(formatDate("2026-07-17", { locale: "en-US", timeZone })).toBe("Jul 17, 2026");
+    }
+  });
+
   it("formats an ISO instant as date-time in the viewer tz", () => {
     // 2026-07-17T20:00Z is 2026-07-18 04:00 in Asia/Shanghai.
     const out = formatDateTime("2026-07-17T20:00:00.000Z", { locale: "en-US", timeZone: "Asia/Shanghai" });

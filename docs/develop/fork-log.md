@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Editor header date uses the display time zone — 2026-12-21 (#214)
+
+Fork fix. `useInspectionState` now requires `timeZone` next to `locale`, so the Worker and the browser format the same day. `formatDate` keeps a bare `YYYY-MM-DD` on its own day whatever zone is passed. Upstream's `packages/field-ui/src/hooks/useInspection.ts` still formats without a zone, so keep this on a later merge.
+
 ## ISN orders get no OI client email; switched-off rules stop queued rows — 2026-12-18 (#184)
 
 Fork decision (owner, 2026-12-18: "OI is just the report writer"). At send time the automation flush skips a queued row whose rule is switched off, and skips client and agent rows (`role` and `all` recipients) on an inspection with a Reference Number, which names its ISN order; inspector and staff rows still send. Upstream has no ISN integration, and `git log main..upstream/main -- server/services/automation/delivery.ts` shows no re-check of a rule's `active` flag. See `server/services/automation/rule-hold.ts`.

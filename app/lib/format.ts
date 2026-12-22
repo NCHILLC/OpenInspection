@@ -9,12 +9,16 @@
 
 export type DateInput = string | number | Date | null | undefined;
 
+/** A bare YYYY-MM-DD: a calendar day, which belongs to no zone. */
+function isCivil(value: DateInput): boolean {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
 /** Normalize input to a Date. Bare YYYY-MM-DD is anchored at UTC midnight (a
  *  civil date, no zone); everything else is parsed as-is. null on invalid. */
 function toDate(value: DateInput): Date | null {
   if (value == null || value === "") return null;
-  const civil = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const d = value instanceof Date ? value : new Date(civil ? `${value}T00:00:00.000Z` : value);
+  const d = value instanceof Date ? value : new Date(isCivil(value) ? `${value}T00:00:00.000Z` : value);
   return isNaN(d.getTime()) ? null : d;
 }
 
@@ -24,11 +28,13 @@ export function formatDate(
 ): string {
   const d = toDate(value);
   if (!d) return "";
+  // toDate anchors a civil day at UTC midnight; any other zone could print its neighbour.
+  const timeZone = isCivil(value) ? "UTC" : opts.timeZone;
   return new Intl.DateTimeFormat(opts.locale, {
     year: "numeric",
     month: opts.month ?? "short",
     day: "numeric",
-    ...(opts.timeZone ? { timeZone: opts.timeZone } : {}),
+    ...(timeZone ? { timeZone } : {}),
   }).format(d);
 }
 
