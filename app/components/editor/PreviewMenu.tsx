@@ -58,6 +58,7 @@ export function PreviewMenu({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={m.editor_header_preview()}
         title={pdfError ?? m.editor_header_preview_title()}
         icon={
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -66,7 +67,7 @@ export function PreviewMenu({
           </svg>
         }
       >
-        <span className="hidden lg:inline">{m.editor_header_preview()}</span>
+        <span className="hidden min-[1760px]:inline">{m.editor_header_preview()}</span>
         <svg className="w-3 h-3 text-ih-fg-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>

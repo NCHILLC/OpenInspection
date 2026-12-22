@@ -47,11 +47,11 @@ describe('editor header visibility table', () => {
   });
 
   it('hides the overflow trigger where every control it holds is inline again', () => {
-    // Sign, version history and theme all return at xl, so at xl the menu is
-    // empty and its trigger must not render.
-    const bps = new Set(Object.values(HEADER_OVERFLOW).map(pivotBreakpoint));
-    expect(bps.has('xl')).toBe(true);
-    expect(OVERFLOW_SRC).toContain('className="xl:hidden"');
+    // Theme is the last control to return, so its row class is the trigger's too.
+    const px = (bp: string | null) => ({ lg: 1024, xl: 1280 })[bp ?? ''] ?? Number(/\d+/.exec(bp ?? '')?.[0]);
+    const widths = Object.values(HEADER_OVERFLOW).map((pair) => px(pivotBreakpoint(pair)));
+    expect(px(pivotBreakpoint(HEADER_OVERFLOW.theme))).toBe(Math.max(...widths));
+    expect(OVERFLOW_SRC).toContain('className={HEADER_OVERFLOW.theme.row}');
   });
 });
 

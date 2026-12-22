@@ -15,17 +15,21 @@
  * the header button's class; `row` is the overflow row's. `header-visibility`
  * asserts they stay inverses.
  *
+ * The widths leave the property address at least 160px at every size, with a
+ * status badge and a save status showing, in Spanish as well as English (Spanish
+ * labels run up to 97px longer). `editor-header.spec.ts` measures it.
+ *
  * Tailwind scans .ts sources, so these literals are picked up for generation.
  */
 export const HEADER_OVERFLOW = {
   /** Manual signature — the Sign modal. */
-  sign: { inline: 'hidden xl:inline-flex', row: 'xl:hidden' },
+  sign: { inline: 'hidden min-[1920px]:inline-flex', row: 'min-[1920px]:hidden' },
   /** Advisory order-lifecycle move; the publish modal offers it too. */
-  finishFieldwork: { inline: 'hidden lg:inline-flex', row: 'lg:hidden' },
+  finishFieldwork: { inline: 'hidden min-[1400px]:inline-flex', row: 'min-[1400px]:hidden' },
   /** #181 — collab-only version history. */
   versionHistory: { inline: 'hidden xl:flex', row: 'xl:hidden' },
   /** auto / light / dark / field theme control. */
-  theme: { inline: 'hidden xl:flex', row: 'xl:hidden' },
+  theme: { inline: 'hidden min-[2200px]:flex', row: 'min-[2200px]:hidden' },
 } as const;
 
 /**
@@ -35,8 +39,8 @@ export const HEADER_OVERFLOW = {
  * ship together.
  */
 export function pivotBreakpoint(pair: { inline: string; row: string }): string | null {
-  const inlineBp = /(?:^|\s)(sm|md|lg|xl|2xl):(?:inline-flex|flex|block|inline)(?:\s|$)/.exec(pair.inline)?.[1];
-  const rowBp = /(?:^|\s)(sm|md|lg|xl|2xl):hidden(?:\s|$)/.exec(pair.row)?.[1];
+  const inlineBp = /(?:^|\s)(sm|md|lg|xl|2xl|min-\[\d+px\]):(?:inline-flex|flex|block|inline)(?:\s|$)/.exec(pair.inline)?.[1];
+  const rowBp = /(?:^|\s)(sm|md|lg|xl|2xl|min-\[\d+px\]):hidden(?:\s|$)/.exec(pair.row)?.[1];
   if (!inlineBp || !rowBp || inlineBp !== rowBp) return null;
   // The header button must also START hidden, or it shows at every width and
   // the overflow row duplicates it below the breakpoint.

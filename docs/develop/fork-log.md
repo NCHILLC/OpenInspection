@@ -38,6 +38,10 @@ The weekday echo test typed the fixed date 2026-12-16 without fixing today's dat
 
 Same day, the pre-push advisory gate refused every push for GHSA-p4f5-76q4-ffq7 (critical, published 2026-12-16: vite 8.3.0 to 8.3.6 let a network-exposed dev server run remote code). `vite` 8.3.5 to 8.3.7, the first patched release; lockfile updated in place on Linux (`npm install --package-lock-only`), "linux" entries 91 before and after. Upstream is on 8.4.2; the patch is enough here. The test fix and this bump rode in one PR: neither could pass alone.
 
+## Desktop editor header keeps the property address — 2026-12-21 (#218)
+
+Follows the approach of upstream `09f6d5e61` (controls move to More or lose their label at fixed widths), **with this fork's own widths**, because its header text is larger and its Spanish labels are longer: Finish fieldwork from 1400px, labels on Report settings, Template and Preview from 1760, Sign now from 1920, the theme control from 2200, progress from 2400. The status badge stays at every width.
+
 ## Small takes, and the rest of the Dec 3 list — 2026-12-14
 
 Hand-ported, because upstream's versions live in `packages/field-ui`:

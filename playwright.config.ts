@@ -235,8 +235,7 @@ export default defineConfig({
         {
             // Sprint 2 S2-4 — repair estimate range toggle + sanitizer.
             name: 'estimate-range',
-            testMatch: 'estimate-range.spec.ts',
-            dependencies: ['api'],
+            testMatch: 'estimate-range.spec.ts', dependencies: ['api'],
         },
         // `sprint2-regression` and `booking-date-input` projects deleted
         // (2026-08 skip-debt clearance) together with their spec files. Every
@@ -318,6 +317,7 @@ export default defineConfig({
         { name: 'dispatch-board', testMatch: 'dispatch-board.spec.ts', dependencies: ['api'] },
         { name: 'repair-list', testMatch: 'repair-list.spec.ts' },
         { name: 'report-viewer', testMatch: 'report-viewer.spec.ts' },
+        { name: 'editor-header', testMatch: 'editor-header.spec.ts', dependencies: ['api'] },
         { name: 'inspection-edit-hotkeys', testMatch: 'inspection-edit-hotkeys.spec.ts', dependencies: ['editor-seed'] },
         // Phase 3 Task 16 — batch photo upload (library input multi-select).
         { name: 'batch-photo-upload', testMatch: 'batch-photo-upload.spec.ts', dependencies: ['editor-seed'] },
