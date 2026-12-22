@@ -28,6 +28,10 @@ Fork decision (owner, 2026-12-18: "OI is just the report writer"). At send time 
 
 Fork decision. Extend the Findings button's inspected default to newly included defects. Prompt on information and limitations and preserve explicit ratings during replay. See [comment ratings](../../specs/comment-ratings.md). Upstream moved the hooks into field-ui without this rule.
 
+## Icons keep their nodes across renders — 2026-12-21 (#216)
+
+Fork fix, in the shared `Icon`. React 19 rewrites `dangerouslySetInnerHTML` whenever it gets a new object, so a render between press and release removed the pressed `<path>` and the click was lost (Back to items, with Notes focused). Every icon button had the same exposure. Upstream's `Icon.tsx` still passes a new object each render, so keep this on a later merge.
+
 ## Inspection photo total — 2026-12-18 (#202)
 
 Ported the distinct stored-key count from upstream `09f6d5e61` without moving the editor. This fork also counts photos on included canned and custom comments. The phone summary and Photos badge share the count. See [the photo count specification](../../specs/inspection-photo-count.md).

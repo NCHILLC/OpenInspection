@@ -47,6 +47,16 @@ const ICON_PATHS: Record<string, string> = {
   flag:       '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="3"/>',
 };
 
+/**
+ * One `{ __html }` object per icon, reused by every render. React 19 compares
+ * `dangerouslySetInnerHTML` by identity, so a fresh object rewrites the SVG's
+ * children each time: a render between press and release then removes the node
+ * under the pointer and the browser never dispatches the click.
+ */
+const ICON_HTML = Object.fromEntries(
+  Object.entries(ICON_PATHS).map(([name, __html]) => [name, { __html }]),
+);
+
 export interface IconProps {
   name: string;
   size?: number;
@@ -55,8 +65,8 @@ export interface IconProps {
 }
 
 export function Icon({ name, size = 16, strokeWidth = 2, className = "" }: IconProps) {
-  const path = ICON_PATHS[name];
-  if (!path) return null;
+  const html = ICON_HTML[name];
+  if (!html) return null;
   return (
     <svg
       width={size}
@@ -68,7 +78,7 @@ export function Icon({ name, size = 16, strokeWidth = 2, className = "" }: IconP
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
-      dangerouslySetInnerHTML={{ __html: path }}
+      dangerouslySetInnerHTML={html}
     />
   );
 }
