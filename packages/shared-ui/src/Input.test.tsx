@@ -36,6 +36,13 @@ describe("Input", () => {
     expect(container.querySelector("label")!.getAttribute("for")).toBe("email-field");
   });
 
+  it("ties the label to the input even when the caller passes no id", () => {
+    const { container, getByLabelText } = render(<><Input label="Email" /><Input label="Phone" /></>);
+    const [email, phone] = container.querySelectorAll("input");
+    expect(getByLabelText("Email")).toBe(email);
+    expect(getByLabelText("Phone")).toBe(phone);
+  });
+
   it("keeps a field-level action (Forgot password?) on the label's row", () => {
     const { getByText, container } = render(
       <Input id="pw" label="Password" labelAction={<a href="/forgot-password">Forgot password?</a>} />,
