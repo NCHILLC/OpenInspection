@@ -131,7 +131,7 @@ export function EditorHeader({
 
  {/* Completion progress [INFORMATION] — the least critical info; drops out
      first on narrow widths so identity + status stay legible. */}
- <div className="hidden 2xl:flex items-center">
+ <div className="hidden min-[2400px]:flex items-center">
  {(() => {
   const stats = state.overallStats();
   return (
@@ -149,7 +149,7 @@ export function EditorHeader({
  {/* Save status indicator */}
  {state.saveStatus !== "idle" && (
   <span
-  className={`inline-flex items-center gap-1.5 text-[14px] font-bold ${
+  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 text-[14px] font-bold ${
    state.saveStatus === "saving"
    ? "text-ih-watch-fg"
    : state.saveStatus === "saved"
@@ -189,7 +189,7 @@ export function EditorHeader({
  )}
 
  {/* Status badge */}
- <span className="px-2 h-7 rounded-md text-[14px] font-bold uppercase tracking-wide ring-1 ring-inset bg-ih-bg-muted text-ih-fg-2 ring-ih-border inline-flex items-center">
+ <span className="px-2 h-7 rounded-md text-[14px] font-bold uppercase tracking-wide ring-1 ring-inset bg-ih-bg-muted text-ih-fg-2 ring-ih-border inline-flex shrink-0 whitespace-nowrap items-center">
   {state.inspection.status as string}
  </span>
 
@@ -209,7 +209,7 @@ export function EditorHeader({
      at the same breakpoint; only version history reappears in the More menu.
      Search does not: typing into a popover is worse than not offering it, and
      an inspector on a tablet navigates by section rail, not by search. */}
- <div className={`${HEADER_OVERFLOW.versionHistory.inline} items-center gap-2`}>
+ <div className={`${HEADER_OVERFLOW.versionHistory.inline} items-center gap-2 shrink-0`}>
  {/* Search */}
  <input
   type="text"
@@ -238,10 +238,10 @@ export function EditorHeader({
  </div>
 
  {/* Right zone: theme + settings + preview + preview PDF + sign now + publish */}
- <div className="flex items-center gap-2">
+ <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
  {/* Theme — the shared 4-segment control (auto/light/dark/field), same as the
-     tenant sidebar. Shown from xl up where the header has room; narrower
-     widths reach it through the mobile Theme drawer. */}
+     tenant sidebar. Shown where the header has room; narrower
+     widths reach it through the More menu. */}
  <ThemeSegmentControl className={HEADER_OVERFLOW.theme.inline} />
 
  {/* Report settings — a labelled button, not a bare gear.
@@ -279,7 +279,7 @@ export function EditorHeader({
   </svg>
   }
  >
-  <span className="hidden lg:inline">{m.editor_header_settings()}</span>
+  <span className="hidden min-[1760px]:inline">{m.editor_header_settings()}</span>
  </Button>
 
  {/* Template menu [config] — global template actions consolidated here
@@ -335,7 +335,7 @@ export function EditorHeader({
 
  {/* Finish fieldwork — advisory order-lifecycle move, shown until the
      on-site work is marked complete. Publishing does not require it. A more
-     central action than Sign (xl-only), so it appears from lg up. */}
+     central action than Sign, so it joins the row at a narrower width. */}
  {(state.inspection.status as string) !== "completed" && (
  <Button
   variant="secondary"
@@ -351,7 +351,7 @@ export function EditorHeader({
 
  {/* More [COMPOSE tier overflow] — holds exactly what this width dropped.
      Sits immediately left of Publish so the controls that vanished from the
-     row are one tap from where they used to be. Hides itself at xl, where
+     row are one tap from where they used to be. Hides itself once
      everything it holds is inline again. */}
  <HeaderOverflowMenu
   onSign={() => setSignModalOpen(true)}
