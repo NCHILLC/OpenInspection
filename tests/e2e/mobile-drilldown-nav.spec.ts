@@ -287,6 +287,22 @@ test.describe.serial('Phone drill-down navigation', () => {
         await expectLevel(page, 'items');
     });
 
+    test('rating abbreviations are readable at 320px, beside the camera button (#217)', async ({ page }) => {
+        const clipped = () => page.getByRole('radiogroup').first().getByRole('radio').evaluateAll((tiles) =>
+            tiles.map((t) => t.querySelector('span')!).filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.innerText));
+        await gotoMobile(page, `/inspections/${inspectionId}/edit?section=${SECTION_B.id}&item=${ITEM_B1.id}`, adminToken);
+        await page.setViewportSize({ width: 320, height: 700 });
+        await expect(page.getByRole('radio', { name: 'Not Present' })).toHaveText(/NP/);
+        expect(await clipped()).toEqual([]);
+        const camera = (await page.getByTestId('mobile-capture-fab').boundingBox())!;
+        expect(camera.x + camera.width).toBeLessThanOrEqual(320);
+
+        await gotoMobile(page, `/inspections/${inspectionId}/edit?section=${SECTION_B.id}`, adminToken);
+        await page.setViewportSize({ width: 320, height: 700 });
+        await expect(page.getByRole('radio', { name: 'Not Present' })).toBeVisible();
+        expect(await clipped()).toEqual([]);
+    });
+
     test('checklist controls fit narrow phones in Field and Sun themes', async ({ page }) => {
         await gotoMobile(page, `/inspections/${inspectionId}/edit?section=${SECTION_B.id}`, adminToken);
         for (const theme of ['field', 'sun']) {
