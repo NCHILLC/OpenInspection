@@ -260,7 +260,7 @@ export default function InspectionEditPage() {
 
  const state = useInspectionState({
  inspection: seededInspection,
-  locale: displayLocale,
+  locale: displayLocale, timeZone: loaderData.displayTimeZone,
  schema: loaderData.schema as unknown as InspectionSchema,
  results: loaderData.results,
  ratingLevels: loaderData.ratingLevels,
