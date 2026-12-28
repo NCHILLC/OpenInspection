@@ -44,6 +44,9 @@ export interface ProfileRow {
   unit: string | null;
 }
 
+/** A canned Information or Limitations entry as the server resolves it (#211). */
+export interface ResolvedNote { title?: string; included: boolean; effectiveComment?: string; selectedChoices?: string[] }
+
 export interface ResolvedDefect {
   id: string;
   title: string;
@@ -109,6 +112,8 @@ export interface ReportItem {
   /** FE-3/B-20 — resolved canned + custom defects (server emits both). */
   resolvedTabs?: {
     defects?: ResolvedDefect[];
+    information?: ResolvedNote[];
+    limitations?: ResolvedNote[];
   };
 }
 
