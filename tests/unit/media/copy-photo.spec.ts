@@ -13,6 +13,9 @@ function fakeBucket(seed: Record<string, string>) {
             store.set(key, { bytes: new Uint8Array(value), type: opts?.httpMetadata?.contentType ?? '' });
             return {};
         },
+        async delete(keys: string | string[]) {
+            for (const k of [keys].flat()) store.delete(k);
+        },
     };
     const read = (k: string) => { const o = store.get(k); return o ? new TextDecoder().decode(o.bytes) : undefined; };
     return { bucket: bucket as unknown as R2Bucket, store, read };
@@ -61,6 +64,14 @@ describe('copyPhotoFiles', () => {
         const { bucket, store } = fakeBucket({ [`${folder}m1.jpg`]: 'original', 't2/inspections/x/photos/m9.annotated.png': 'secret' });
         await expect(copyPhotoFiles(bucket, 't1', 'insp1', { key: `${folder}m1.jpg`, annotatedKey: 't2/inspections/x/photos/m9.annotated.png' })).rejects.toThrow('Photo not found');
         expect(store.size).toBe(2);
+    });
+
+    it('deletes the files it already copied when a later file is missing', async () => {
+        const { bucket, store } = fakeBucket({ [`${folder}m1.jpg`]: 'original', [`${folder}m1.cropped.jpg`]: 'crop' });
+        await expect(copyPhotoFiles(bucket, 't1', 'insp1', {
+            key: `${folder}m1.jpg`, croppedKey: `${folder}m1.cropped.jpg`, annotatedKey: `${folder}m1.annotated.png`,
+        }, 'm2')).rejects.toThrow('Photo not found');
+        expect([...store.keys()].sort()).toEqual([`${folder}m1.cropped.jpg`, `${folder}m1.jpg`]);
     });
 
     it('answers not found for a missing file', async () => {

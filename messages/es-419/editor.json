@@ -27,6 +27,7 @@
   "editor_photoreuse_select_photo": "Seleccionar foto {number} de {item}",
   "editor_photoreuse_added": "{count} agregadas",
   "editor_photoreuse_failed": "Algunas fotos no se pudieron copiar. Revise la conexión e intente de nuevo.",
+  "editor_photoreuse_defect_gone": "Ese defecto ya no está en este elemento. No se copió ninguna foto.",
   "editor_addsection_title": "Agregar sección",
   "editor_addsection_placeholder": "Título de la sección (p. ej. Techo)",
   "editor_batch_selected_count": "{count} seleccionados",

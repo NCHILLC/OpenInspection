@@ -1,5 +1,5 @@
 import { r2Keys } from '../r2-keys';
-import { r2Get, r2Put } from '../r2/objects';
+import { r2Delete, r2Get, r2Put } from '../r2/objects';
 import { Errors } from '../errors';
 
 /** The stored files behind one photo entry: the original and, when edited, its crop and markup. */
@@ -19,8 +19,9 @@ export interface PhotoFiles {
  * file on its own references.
  *
  * Only files directly in this inspection's photos folder are accepted: a key outside it, or a
- * missing file, is a 404 (keys are checked before anything is read or written). Files are
- * read whole: R2 refuses a stream of unknown length on put.
+ * missing file, is a 404 (keys are checked before anything is read or written). A copy that
+ * fails part way deletes the files it already wrote. Files are read whole: R2 refuses a
+ * stream of unknown length on put.
  */
 export async function copyPhotoFiles(
     bucket: R2Bucket,
@@ -42,14 +43,22 @@ export async function copyPhotoFiles(
     if (plan.some(([, from]) => !/^[^/]+$/.test(name(from)))) throw notFound();
 
     const copied: PhotoFiles = { key: '' };
-    for (const [field, from, to] of plan) {
-        const object = await r2Get(bucket, from);
-        if (!object) throw notFound();
-        await r2Put(bucket, to, await object.arrayBuffer(), {
-            ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
-            ...(object.customMetadata ? { customMetadata: object.customMetadata } : {}),
-        });
-        copied[field] = to;
+    const written: string[] = [];
+    try {
+        for (const [field, from, to] of plan) {
+            const object = await r2Get(bucket, from);
+            if (!object) throw notFound();
+            await r2Put(bucket, to, await object.arrayBuffer(), {
+                ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
+                ...(object.customMetadata ? { customMetadata: object.customMetadata } : {}),
+            });
+            written.push(to);
+            copied[field] = to;
+        }
+    } catch (err) {
+        // A copy that stops part way leaves no files behind; the cleanup failing must not hide the cause.
+        if (written.length) await r2Delete(bucket, written).catch(() => undefined);
+        throw err;
     }
     return copied;
 }

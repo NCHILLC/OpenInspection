@@ -27,6 +27,7 @@
   "editor_photoreuse_select_photo": "Select photo {number} of {item}",
   "editor_photoreuse_added": "{count} added",
   "editor_photoreuse_failed": "Some photos could not be copied. Check the connection and try again.",
+  "editor_photoreuse_defect_gone": "That defect is no longer on this item. No photos were copied.",
   "editor_addsection_title": "Add section",
   "editor_addsection_placeholder": "Section title (e.g. Roof)",
   "editor_batch_selected_count": "{count} selected",
