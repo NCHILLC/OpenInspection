@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { automationLogs } from '../../lib/db/schema';
 import { logger } from '../../lib/logger';
 
@@ -32,7 +32,7 @@ export const CLAIM_CAP_REASON =
  * Once the head is out of the way they deliver on this same tick, and a
  * second bad row becomes the head and goes on the next one.
  */
-export async function failFirstOverCap<T extends { log: { id: string; attempts: number | null } }>(
+export async function failFirstOverCap<T extends { log: { id: string; tenantId: string; attempts: number | null } }>(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     db: any,
     pending: T[],
@@ -42,7 +42,7 @@ export async function failFirstOverCap<T extends { log: { id: string; attempts: 
     const { log } = pending[idx]!;
     await db.update(automationLogs)
         .set({ status: 'failed', error: CLAIM_CAP_REASON })
-        .where(eq(automationLogs.id, log.id));
+        .where(and(eq(automationLogs.id, log.id), eq(automationLogs.tenantId, log.tenantId)));
     // NO recipient/PII: the id and the count only.
     logger.warn('AutomationService.flush: row failed at the claim cap', {
         logId: log.id, attempts: log.attempts,
