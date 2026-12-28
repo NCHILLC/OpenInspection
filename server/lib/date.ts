@@ -31,3 +31,12 @@ export function safeTimestamp(v: unknown): number {
     }
     return NaN;
 }
+
+/** `YYYY-MM-DD` of `at` in an IANA zone (a company's `defaultTimezone`); UTC when unset or unknown. */
+export function civilDay(timeZone: string | null | undefined, at: number): string {
+    try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'UTC' }).format(at);
+    } catch {
+        return new Date(at).toISOString().slice(0, 10);
+    }
+}

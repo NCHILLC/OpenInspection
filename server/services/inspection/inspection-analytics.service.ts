@@ -10,6 +10,7 @@ import { REPORT_STATUS, isReportPublished } from '../../lib/status/report-status
 import { InspectionSubService } from './base';
 import type { InspectionService } from '../inspection.service';
 import { isnReadyChecks, type IsnReadyCheck } from '../isn/ready-check';
+import { civilDay } from '../../lib/date';
 
 type DefectCategory = 'safety' | 'recommendation' | 'maintenance';
 type DefectCounts = Record<DefectCategory, number>;
@@ -430,7 +431,7 @@ export class InspectionAnalyticsService extends InspectionSubService {
         // handoff-decisions §1 — pull the configurable report-unpublished
         // threshold. Falls back to 24h when the row is missing (legacy tenants
         // created before the threshold default existed). 72h is the new default applied at insert time.
-        const cfg = await db.select({ thresholds: tenantConfigs.attentionThresholds })
+        const cfg = await db.select({ thresholds: tenantConfigs.attentionThresholds, timezone: tenantConfigs.defaultTimezone })
             .from(tenantConfigs)
             .where(eq(tenantConfigs.tenantId, tenantId))
             .limit(1);
@@ -439,11 +440,10 @@ export class InspectionAnalyticsService extends InspectionSubService {
         const invoiceOverdueH     = thresholds?.invoice_overdue_h    ?? 72;
 
         const now           = Date.now();
-        // UTC day boundaries: `date` is a civil day, bare (parsing to UTC
-        // midnight) or with a naive-`Z` suffix naming that same day. Both land
-        // inside these bounds — swap in local hours and the two shapes diverge.
-        const startOfToday  = new Date(); startOfToday.setUTCHours(0, 0, 0, 0);
-        const endOfToday    = new Date(); endOfToday.setUTCHours(23, 59, 59, 999);
+        // `date` is a civil day (bare or naive-`Z`), so "today" is the company's civil day in UTC bounds (#186).
+        const todayCivil    = civilDay(cfg[0]?.timezone, now);
+        const startOfToday  = new Date(`${todayCivil}T00:00:00.000Z`);
+        const endOfToday    = new Date(`${todayCivil}T23:59:59.999Z`);
         const in48h         = new Date(now + 48 * 3600 * 1000);
         const in7days       = new Date(now + 7 * 86400 * 1000);
         const minus30days   = new Date(now - 30 * 86400 * 1000);
@@ -497,6 +497,8 @@ export class InspectionAnalyticsService extends InspectionSubService {
             // (`scheduled` was already caught above — `d <= in48h` has no lower
             // bound.) Full rationale: inspection-dashboard-overdue.spec.ts.
             if (d && d < startOfToday && i.status !== INSPECTION_STATUS.COMPLETED && i.status !== INSPECTION_STATUS.CANCELLED) return true;
+            // Completed on a past day, report unpublished: no other bucket lists it (#186).
+            if (d && d < startOfToday && i.status === INSPECTION_STATUS.COMPLETED && !isReportPublished(i.reportStatus)) return true;
             // Report not yet published past threshold (completed but reportStatus still in_progress/submitted)
             if (i.status === INSPECTION_STATUS.COMPLETED && !isReportPublished(i.reportStatus) && new Date(i.createdAt) <= reportStaleAt) return true;
             // Submitted reports awaiting manager review

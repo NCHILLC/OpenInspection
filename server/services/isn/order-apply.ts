@@ -163,8 +163,9 @@ export async function updateInspectionFromIsn(d1: D1Database, db: Db, cfg: IsnCo
     }).filter(([, v]) => v !== null));
     // Once someone is assigned, the team follows ISN only when every ISN inspector
     // has an OI user: one mismatched email must not unassign whoever OI staff put on the job.
+    // An order with no inspector is a blank field too, so it leaves OI's team alone (#183).
     const current = await db.select({ inspectorId: inspections.inspectorId }).from(inspections).where(where).get();
-    const team = !current?.inspectorId || inspectorIds.length === f.inspectorIds.length
+    const team = f.inspectorIds.length > 0 && (!current?.inspectorId || inspectorIds.length === f.inspectorIds.length)
         ? { inspectorId: inspectorIds[0] ?? null, leadInspectorId: inspectorIds[0] ?? null, helperInspectorIds: inspectorIds.slice(1) }
         : null;
     if (team) Object.assign(facts, { inspectorId: team.inspectorId, teamMode: inspectorIds.length > 1 });

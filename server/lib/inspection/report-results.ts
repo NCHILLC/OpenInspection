@@ -24,6 +24,7 @@ import { inspectionResults } from '../db/schema';
 import { AppError, ErrorCode } from '../errors';
 import { logger } from '../logger';
 import { resolvePrimaryReportId } from './reports';
+import { isMetaKey } from '../finding-key';
 
 /**
  * `data` is what drizzle's JSON column would return (the stored text parsed
@@ -221,7 +222,14 @@ export async function persistReportResults(
         });
         return;
     }
+    const stored = readResultsData(res.row.data);
+    if (!stored.ok) {
+        logger.warn('collab persist: stored results could not be read, nothing written', { tenantId, inspectionId, reportId });
+        return;
+    }
+    // The document holds findings only; meta keys (the inspector signature) come from the row (#187).
+    const meta = Object.fromEntries(Object.entries(stored.data).filter(([key]) => isMetaKey(key)));
     await db.update(inspectionResults)
-        .set({ ydocState: values.ydocState, data: values.data, lastSyncedAt: new Date() })
+        .set({ ydocState: values.ydocState, data: { ...values.data, ...meta }, lastSyncedAt: new Date() })
         .where(and(eq(inspectionResults.tenantId, tenantId), eq(inspectionResults.id, res.row.id)));
 }

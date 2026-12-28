@@ -18,6 +18,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { InspectionAnalyticsService } from '../../../server/services/inspection/inspection-analytics.service';
+import { civilDay } from '../../../server/lib/date';
 import { createTestDb, setupSchema } from '../db';
 import * as schema from '../../../server/lib/db/schema';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
@@ -95,6 +96,18 @@ describe('dashboard buckets — an overdue inspection is never nowhere', () => {
         const buckets = bucketsOf(await svc.getDashboardBuckets(TENANT), 'i-done');
         expect(buckets).toContain('recentReports');
         expect(buckets).not.toContain('needsAttention');
+    });
+
+    it('lists a completed inspection from yesterday whose report is unpublished, created under 72h ago (#186)', async () => {
+        await seed('i-writing', 'completed', iso(Date.now() - DAY));
+        expect(bucketsOf(await svc.getDashboardBuckets(TENANT), 'i-writing')).toContain('needsAttention');
+    });
+
+    it('"today" is the company\'s civil day, not the server\'s UTC date (#186)', () => {
+        const evening = Date.parse('2026-12-29T01:30:00Z'); // 8:30 PM on the 28th in Charlotte
+        expect(civilDay('America/New_York', evening)).toBe('2026-12-28');
+        expect(civilDay(null, evening)).toBe('2026-12-29');
+        expect(civilDay('Not/AZone', evening)).toBe('2026-12-29');
     });
 
     // Owner's decision, 2026-09-14: agreements are signed and invoices paid in

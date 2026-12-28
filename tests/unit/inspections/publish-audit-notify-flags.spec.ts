@@ -77,6 +77,7 @@ function buildApp() {
                 purgeTransientPdfs: vi.fn().mockResolvedValue(undefined),
                 isPipelineEnabled: vi.fn().mockResolvedValue(false),
             },
+            portalAccess: { rearmExpired: vi.fn().mockResolvedValue(undefined) },
         } as never);
         await next();
     });
