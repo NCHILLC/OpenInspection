@@ -8,6 +8,8 @@ export const PNG_BYTES: Uint8Array<ArrayBuffer> = new Uint8Array([0x89, 0x50, 0x
 export const HEIC_BYTES: Uint8Array<ArrayBuffer> = ftyp('heic', 'mif1');
 /** A heic file whose major brand is not a heif one: only a compatible brand marks it. */
 export const MIF1_ONLY_BYTES: Uint8Array<ArrayBuffer> = ftyp('isom', 'mif1');
+/** A HEIF file marked only by the `heif` brand. */
+export const HEIF_ONLY_BYTES: Uint8Array<ArrayBuffer> = ftyp('heif', 'isom');
 export const AVIF_BYTES: Uint8Array<ArrayBuffer> = ftyp('avif', 'mif1', 'miaf');
 export const WEBP_BYTES: Uint8Array<ArrayBuffer> = new Uint8Array([...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WEBP'), 0]);
 export const SVG_BYTES: Uint8Array<ArrayBuffer> = new Uint8Array(ascii('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'));
