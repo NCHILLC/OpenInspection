@@ -23,6 +23,9 @@ does not need a line.
 ## Editor header date uses the display time zone — 2026-12-21 (#214)
 
 Fork fix. `useInspectionState` now requires `timeZone` next to `locale`, so the Worker and the browser format the same day. `formatDate` keeps a bare `YYYY-MM-DD` on its own day whatever zone is passed. Upstream's `packages/field-ui/src/hooks/useInspection.ts` still formats without a zone, so keep this on a later merge.
+## Default-deny test logout race — 2026-12-27
+
+Ported the `api-default-deny.spec.ts` part of upstream `5f03dc86d`: in the agent positive-control test, logout is now the last request. Logout invalidates tokens issued before it at one-second granularity, so the 2FA check after it returned 401 instead of 403 whenever the clock ticked between signing and logout (failed PR 220's rerun). Upstream's other half (`QboCredentialsForm`) not taken here.
 
 ## ISN orders get no OI client email; switched-off rules stop queued rows — 2026-12-18 (#184)
 
