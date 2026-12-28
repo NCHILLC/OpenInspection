@@ -220,8 +220,10 @@ describe.each(['standalone', 'saas'] as const)('agent principal on staff endpoin
         try {
             expect((await call('agent', 'GET', '/api/session/context')).status).toBe(200);
             expect((await call('agent', 'GET', '/api/auth/me')).status).not.toBe(403);
-            expect((await call('agent', 'POST', '/api/auth/logout')).status).toBe(200);
             expect((await call('agent', 'POST', '/api/auth/2fa/setup', {})).status).toBe(403);
+            // Last: logout invalidates every token issued before it (second granularity), so a request made
+            // after it with the same token is a 401 whenever the clock ticked between signing and logging out.
+            expect((await call('agent', 'POST', '/api/auth/logout')).status).toBe(200);
         } finally { close(); }
     });
 });

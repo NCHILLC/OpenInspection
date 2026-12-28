@@ -116,6 +116,8 @@ export interface UseInspectionOptions {
    * falls back to a runtime default, so the type is the guard.
    */
   locale: string;
+  /** IANA display zone from the same session context; required for the same reason. */
+  timeZone: string;
   ratingLevels?: RatingLevel[];
   /**
    * Phase U (Batch C1) — the active per-unit scope. `null`/undefined (default)
@@ -145,7 +147,7 @@ export interface UseInspectionOptions {
  * every memo/callback dependency array is identical to the pre-split hook.
  */
 export function useInspectionState(opts: UseInspectionOptions) {
-  const locale = opts.locale;
+  const { locale, timeZone } = opts;
   const [inspection, setInspection] = useState<Inspection>(
     opts.inspection as Inspection,
   );
@@ -454,12 +456,10 @@ export function useInspectionState(opts: UseInspectionOptions) {
     const d =
       inspection.date || inspection.scheduledDate || inspection.createdAt;
     if (!d) return "";
-    // IA-92 — never `toLocaleDateString(undefined, …)` here: that reads the
-    // RUNTIME default, which differs between the Workers server and the
-    // visitor's browser, and the mismatch cost us hydration on every editor
-    // load outside en-US.
-    return formatDate(d as string, { locale });
-  }, [inspection, locale]);
+    // Never a RUNTIME default locale or zone here (IA-92, #214): the Worker's
+    // and the visitor's differ, and the mismatch breaks hydration.
+    return formatDate(d as string, { locale, timeZone });
+  }, [inspection, locale, timeZone]);
 
   return {
     // Core data

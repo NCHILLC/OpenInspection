@@ -20,6 +20,7 @@ const base = {
   inspection: { id: "i1", date: "2026-05-29T09:00:00.000Z" },
   schema: { sections: [] },
   results: {},
+  timeZone: "UTC",
 };
 
 describe("useInspectionState — formattedDate is locale-pinned (IA-92)", () => {
@@ -42,5 +43,17 @@ describe("useInspectionState — formattedDate is locale-pinned (IA-92)", () => 
       useInspectionState({ ...base, inspection: { id: "i1" }, locale: "en-US" }),
     );
     expect(result.current.formattedDate).toBe("");
+  });
+
+  it("shows the day in the zone it was given, on both sides of midnight UTC (#214)", () => {
+    const day = (date: string, timeZone: string) =>
+      renderHook(() => useInspectionState({ ...base, inspection: { id: "i1", date }, locale: "en-US", timeZone }))
+        .result.current.formattedDate;
+    expect(day("2026-05-29T02:00:00.000Z", "UTC")).toBe("May 29, 2026");
+    expect(day("2026-05-29T02:00:00.000Z", "America/New_York")).toBe("May 28, 2026");
+    expect(day("2026-05-28T23:30:00.000Z", "UTC")).toBe("May 28, 2026");
+    expect(day("2026-05-28T23:30:00.000Z", "Asia/Tokyo")).toBe("May 29, 2026");
+    // A bare calendar day has no zone to convert from.
+    expect(day("2026-05-29", "America/New_York")).toBe("May 29, 2026");
   });
 });

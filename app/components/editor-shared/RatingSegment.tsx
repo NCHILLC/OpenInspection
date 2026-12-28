@@ -72,8 +72,10 @@ const TONE_IDLE: Record<RatingTone, string> = {
 
 const SIZE_CLASSES: Record<NonNullable<RatingSegmentProps["size"]>, string> = {
   sm: "h-8 min-w-8 px-2 rounded text-[14px] font-bold",
-  md: "h-11 min-w-0 flex-1 px-3 rounded-lg text-[16px] font-bold @container",
-  touch: "h-[48px] min-w-[48px] flex-1 px-2 rounded-md text-base font-bold @container",
+  // px-1: labels are centred, so side padding only takes room from them, and a
+  // 320px phone leaves each tile about 51px (#217).
+  md: "h-11 min-w-0 flex-1 px-1 rounded-lg text-[16px] font-bold @container",
+  touch: "h-[48px] min-w-[48px] flex-1 px-1 rounded-md text-base font-bold @container",
   lg: "h-20 w-20 rounded-xl text-sm font-bold @container",
 };
 
@@ -99,10 +101,10 @@ const SIZE_CLASSES: Record<NonNullable<RatingSegmentProps["size"]>, string> = {
  * anyway, so they have nothing to query for.
  *
  * 6.5rem = 104px is measured, not picked: the longest TREC label renders 93px
- * at 13px bold, and `px-3` adds 24px around it. Below that the tile shows the
- * abbreviation; a tile in the narrow window where the full label ALMOST fits
- * gets an ellipsis rather than an overlap, because the label span can finally
- * clip (see `block truncate`).
+ * at 13px bold, and the query reads the content box, so padding is not in it.
+ * Below that the tile shows the abbreviation; a tile in the narrow window where
+ * the full label ALMOST fits gets an ellipsis rather than an overlap, because
+ * the label span can finally clip (see `block truncate`).
  *
  * ⚠️ Both class names are written out in full below rather than built from a
  * shared `@min-[6.5rem]` constant. Tailwind finds utilities by scanning source

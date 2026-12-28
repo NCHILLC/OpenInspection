@@ -155,6 +155,24 @@ test.describe.serial('Phone drill-down navigation', () => {
         expect(page.url()).toContain(`/inspections/${inspectionId}/edit`);
     });
 
+    // Blurring Notes re-renders the editor between press and release (#216).
+    test('one press on Back to items leaves the item while Notes has focus, and the note is kept', async ({ page }) => {
+        const itemUrl = `/inspections/${inspectionId}/edit?section=${SECTION_B.id}&item=${ITEM_B1.id}`;
+        await gotoMobile(page, itemUrl, adminToken);
+        await expectLevel(page, 'item');
+        const notes = page.locator('#notes-textarea');
+        await notes.pressSequentially('leak at union');
+        const box = (await page.getByRole('button', { name: 'Back to items' }).boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(80); // a finger's dwell: long enough for the blur to render
+        await page.mouse.up();
+        await expectLevel(page, 'items');
+
+        await page.getByText(ITEM_B1.label, { exact: false }).first().click();
+        await expect(notes).toHaveValue('leak at union');
+    });
+
     test('a cold deep link opens straight to the item', async ({ page }) => {
         await gotoMobile(
             page,
@@ -285,6 +303,22 @@ test.describe.serial('Phone drill-down navigation', () => {
         await page.reload({ waitUntil: 'networkidle' });
         await expect(photo).toContainText('2');
         await expectLevel(page, 'items');
+    });
+
+    test('rating abbreviations are readable at 320px, beside the camera button (#217)', async ({ page }) => {
+        const clipped = () => page.getByRole('radiogroup').first().getByRole('radio').evaluateAll((tiles) =>
+            tiles.map((t) => t.querySelector('span')!).filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.innerText));
+        await gotoMobile(page, `/inspections/${inspectionId}/edit?section=${SECTION_B.id}&item=${ITEM_B1.id}`, adminToken);
+        await page.setViewportSize({ width: 320, height: 700 });
+        await expect(page.getByRole('radio', { name: 'Not Present' })).toHaveText(/NP/);
+        expect(await clipped()).toEqual([]);
+        const camera = (await page.getByTestId('mobile-capture-fab').boundingBox())!;
+        expect(camera.x + camera.width).toBeLessThanOrEqual(320);
+
+        await gotoMobile(page, `/inspections/${inspectionId}/edit?section=${SECTION_B.id}`, adminToken);
+        await page.setViewportSize({ width: 320, height: 700 });
+        await expect(page.getByRole('radio', { name: 'Not Present' })).toBeVisible();
+        expect(await clipped()).toEqual([]);
     });
 
     test('checklist controls fit narrow phones in Field and Sun themes', async ({ page }) => {
