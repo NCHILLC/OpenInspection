@@ -538,7 +538,7 @@ const publishRoutes = createApiRouter()
             };
             c.executionCtx.waitUntil(renderBoth());
         }
-
+        await c.var.services.portalAccess.rearmExpired(tenantId, id); // links an earlier unpublish expired open again (#180)
         return c.json({ success: true, data: { ...result, isnSync: await (await import('../../services/isn/report-link-sync')).syncPublishedReportToIsn(c, tenantId, id, body.reportId) } }, 200);
     })
     .openapi(reinspectRoute, async (c) => {

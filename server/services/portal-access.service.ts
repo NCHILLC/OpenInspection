@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1';
-import { eq, and, or, gt, isNull, count, inArray } from 'drizzle-orm';
+import { eq, and, or, gt, lte, isNull, count, inArray } from 'drizzle-orm';
 import { inspectionAccessTokens } from '../lib/db/schema/portal-access';
 import { contactRoleProfiles, tenantConfigs, inspections } from '../lib/db/schema';
 import { resolveReportLinkTtl, reportLinkExpiresAt } from '../lib/report-link-ttl';
@@ -122,7 +122,8 @@ export class PortalAccessService {
             ))
             .get();
         if (existing && existing.revokedAt == null) {
-            // Stable link — reconstruct the SAME plaintext rather than rotate.
+            // Stable link — reconstruct the SAME plaintext rather than rotate. An expired one is re-armed, never handed out (#180).
+            if (existing.expiresAt && existing.expiresAt.getTime() <= Date.now()) await this.rearmExpired(input.tenantId, input.inspectionId);
             return this.reconstruct(existing);
         }
 
@@ -450,6 +451,13 @@ export class PortalAccessService {
     }
 
     /** Lifecycle: set an expiry on all of an order's tokens; null lifts it again. */
+    /** After an unpublish expired every link, a re-publish gives the expired, unrevoked ones a fresh policy expiry (#180). */
+    async rearmExpired(tenantId: string, inspectionId: string): Promise<void> {
+        const t = inspectionAccessTokens;
+        await this.getDrizzle().update(t).set({ expiresAt: await this.policyExpiry(tenantId) })
+            .where(and(eq(t.tenantId, tenantId), eq(t.inspectionId, inspectionId), isNull(t.revokedAt), lte(t.expiresAt, new Date()))).run();
+    }
+
     async setExpiryForInspection(tenantId: string, inspectionId: string, expiresAt: number | null): Promise<void> {
         const db = this.getDrizzle();
         await db.update(inspectionAccessTokens)

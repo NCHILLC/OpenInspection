@@ -189,6 +189,29 @@ describe('setExpiryForInspection accepts null (lift the expiry again)', () => {
     });
 });
 
+describe('publish, unpublish, publish again: the same link opens the report (#180)', () => {
+    it('re-arms the link unpublish expired, keeps its plaintext, and leaves a revoked link alone', async () => {
+        const token = await svc.issueToken({ tenantId: TENANT, inspectionId: INSPECTION, recipientEmail: RECIPIENT });
+        await svc.issueToken({ tenantId: TENANT, inspectionId: INSPECTION, recipientEmail: 'agent@example.com' });
+        await svc.revokeForRecipient(TENANT, INSPECTION, 'agent@example.com');
+        await svc.setExpiryForInspection(TENANT, INSPECTION, Date.now() - 1000); // unpublish
+
+        await svc.rearmExpired(TENANT, INSPECTION); // publish again
+        expect((await row())?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
+        expect((await svc.resolveToken(token))?.recipientEmail).toBe(RECIPIENT);
+        const agent = await testDb.select().from(schema.inspectionAccessTokens)
+            .where(eq(schema.inspectionAccessTokens.recipientEmail, 'agent@example.com')).get();
+        expect(agent?.expiresAt?.getTime()).toBeLessThan(Date.now());
+    });
+
+    it('issueToken never hands back an expired link', async () => {
+        const token = await svc.issueToken({ tenantId: TENANT, inspectionId: INSPECTION, recipientEmail: RECIPIENT });
+        await svc.setExpiryForInspection(TENANT, INSPECTION, Date.now() - 1000);
+        expect(await svc.issueToken({ tenantId: TENANT, inspectionId: INSPECTION, recipientEmail: RECIPIENT })).toBe(token);
+        expect((await row())?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
+    });
+});
+
 describe('⑪ listAccessForInspection — per-recipient state for the People card', () => {
     it('reports sent / revoked / expired without ever exposing a token', async () => {
         await svc.issueToken({ tenantId: TENANT, inspectionId: INSPECTION, recipientEmail: RECIPIENT });
