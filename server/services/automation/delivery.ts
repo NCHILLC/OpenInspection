@@ -12,6 +12,7 @@ import type { ManagedSendGateEnv } from '../../lib/sms/managed-send-gate';
 import type { PlanQuotaGuard } from '../../features/plan-quota/guard';
 import { deliverReportEmail, type ReportDeliveryDeps } from './report-email';
 import { deliverTemplatedEmail } from './deliver-email';
+import { failFirstOverCap } from './claim-cap';
 
 /**
  * The flush query's SELECT projection. `inspection` is narrowed to the
@@ -190,7 +191,8 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
                 return inspMs - automation.delayMinutes * 60_000 <= nowMs; // derived due-time
             });
 
-            const pending = [...normal, ...dueReminders];
+            // A row claimed MAX_CLAIMS times kills every tick it is in; see claim-cap.ts.
+            const pending = await failFirstOverCap(db, [...normal, ...dueReminders]);
 
             if (pending.length === 0) return;
 
