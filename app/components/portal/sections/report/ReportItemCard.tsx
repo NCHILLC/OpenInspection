@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { m } from "~/paraglide/messages";
 import { itemHasDefect, itemIsUnrated } from "~/lib/report-helpers";
 import { ReportDefectCard } from "./ReportDefectCard";
-import { ITEM_PHOTO_GRID_CLASS, PRINT_CARD_CLASS, type ReportItem, type ReportPhoto } from "./types";
+import { ITEM_PHOTO_GRID_CLASS, PRINT_CARD_CLASS, type ReportItem, type ReportPhoto, type ResolvedNote } from "./types";
 
 export interface ReportItemCardProps {
   item: ReportItem;
@@ -140,6 +140,11 @@ export function ReportItemCard({
           </p>
         )}
 
+        {/* #211: Information entries, and Limitations on an item that was
+            inspected (on a Not Inspected item they are already its reason). */}
+        <ReportNotes notes={item.resolvedTabs?.information} />
+        {!item.naKind && <ReportNotes notes={item.resolvedTabs?.limitations} heading={m.report_item_limitations()} />}
+
         {/* FE-3/B-20 — findings: included canned + custom defects with their
         own photos. Previously the viewer rendered neither (field-authored
         defects never appeared in the published report at all). */}
@@ -200,6 +205,26 @@ export function ReportItemCard({
           </label>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Included entries as "Title: choices. Comment", one line each. */
+function ReportNotes({ notes, heading }: { notes?: ResolvedNote[]; heading?: string }) {
+  const lines = (notes ?? []).filter((n) => n.included).map((n) => ({
+    title: n.title?.trim(),
+    body: [(n.selectedChoices ?? []).join(", "), n.effectiveComment?.trim()].filter(Boolean).join(". "),
+  })).filter((l) => l.title || l.body);
+  if (lines.length === 0) return null;
+  return (
+    <div className="mt-2 space-y-1 text-sm text-ih-fg-3 leading-relaxed" data-testid="report-item-notes">
+      {heading && <p className="text-[12px] font-semibold text-ih-fg-2">{heading}</p>}
+      {lines.map((l, i) => (
+        <p key={i}>
+          {l.title && <span className="font-semibold text-ih-fg-2">{l.title}{l.body ? ": " : ""}</span>}
+          {l.body}
+        </p>
+      ))}
     </div>
   );
 }
