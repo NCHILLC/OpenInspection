@@ -99,9 +99,20 @@ export function getFlaggedMap(result: ResultLike, tabName: CannedTabId): Map<str
  * flag is for.
  */
 export function hasFlaggedComment(result: ResultLike): boolean {
-    const tabs = (result.tabs as Record<string, Array<{ flagged?: boolean }>> | undefined) ?? {};
-    const custom = (result.customComments as { defects?: Array<{ flagged?: boolean }> } | undefined)?.defects ?? [];
-    return Object.values(tabs).some((entries) => entries?.some((s) => s.flagged)) || custom.some((c) => c.flagged);
+    const tabs = Object.keys((result.tabs as Record<string, unknown> | undefined) ?? {}) as CannedTabId[];
+    return tabs.some((tab) => tabHasFlag(result, tab)) || tabHasFlag(result, 'defects');
+}
+
+/**
+ * Does this tab hold a flagged comment the inspector can see? A switched-off
+ * comment keeps its flag but does not count until it is switched back on: the
+ * Flag button only shows on an included comment, so counting it would light the
+ * item and section with nothing inside to clear (#212).
+ */
+export function tabHasFlag(result: ResultLike, tab: CannedTabId): boolean {
+    const entries = ((result.tabs as Record<string, Array<{ flagged?: boolean; included?: boolean }>> | undefined)?.[tab]) ?? [];
+    const custom = tab === 'defects' ? (result.customComments as { defects?: Array<{ flagged?: boolean; included?: boolean }> } | undefined)?.defects ?? [] : [];
+    return [...entries, ...custom].some((e) => e.flagged && e.included !== false);
 }
 
 /**

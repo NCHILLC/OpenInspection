@@ -219,6 +219,13 @@ describe('applyIsnOrder', () => {
         expect(inspectionRow(id)).toMatchObject({ sqft: 3121, addressCounty: 'Gaston', inspectorId: 'u-lead' });
     });
 
+    it('a later delivery of an order with no inspector keeps the inspector OI staff assigned (#183)', async () => {
+        const id = (await applyIsnOrder(D1, TENANT, CFG, { id: 'row1', inspectionId: null, payload: { ...ORDER, inspector1: '', inspector2: '' } }))!;
+        await db.update(schema.inspections).set({ inspectorId: 'u-lead' }).where(eq(schema.inspections.id, id));
+        await applyIsnOrder(D1, TENANT, CFG, { id: 'row1', inspectionId: id, payload: { ...ORDER, inspector1: '', inspector2: '' } });
+        expect(inspectionRow(id)).toMatchObject({ inspectorId: 'u-lead' });
+    });
+
     describe('an order first seen as an online-booking draft', () => {
         const DRAFT = { ...ORDER, client: '', buyersagent: '', services: [] };
         const seedTemplate = async () => {

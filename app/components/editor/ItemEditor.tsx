@@ -24,7 +24,7 @@ import {
  getIncludedSet,
  getSelectedChoicesMap,
  getCommentOverrideMap,
- getFlaggedMap,
+ getFlaggedMap, tabHasFlag,
  cannedDefectPhotos,
  hasIncludedFindings,
 } from "../editor-shared/item-tab-projections";
@@ -575,7 +575,7 @@ export function ItemEditor({
  {/* Canned comments tabs */}
  {hasTabs && (
  <CannedCommentTabs
- visibleTabs={isPhone ? phoneTabs(visibleTabs) : visibleTabs}
+ visibleTabs={(isPhone ? phoneTabs(visibleTabs) : visibleTabs).map((t) => (tabHasFlag(result, t.id) ? { ...t, label: `${t.label} ⚑` } : t))}
  activeTab={activeTab}
  onChangeTab={(id) => { setNotesTab(false); setActiveTab(id); }}
  extraTab={isPhone ? { id: "notes", label: m.editor_item_tab_notes(), active: notesTab, onSelect: () => setNotesTab(true), panel: notesBlock } : undefined}
