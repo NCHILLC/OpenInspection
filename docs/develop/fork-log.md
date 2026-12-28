@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Automation queue gives up on a row after 10 pickups — 2026-12-28
+
+Fork fix. A queued row that flush has picked up 10 times without finishing is marked failed ("gave up after 10 pickups ...") before the batch is claimed, so the rows behind it go out. In production one report email was claimed 3556 times (12-15 to 12-18): each tick the Worker was stopped inside its send, which no try/catch sees, and oldest-first draining put it at the head of every batch. Only the first capped row in drain order fails per tick, because the rows queued behind it were counted on the same ticks without being started. See `server/services/automation/claim-cap.ts`. Upstream has no cap (`git log main..upstream/main -- server/services/automation/delivery.ts`: it only logs `maxAttempts`), so keep this on a later merge; `delivery.ts` conflicts there in one line, the `pending` assignment.
+
 ## Upload key extension and comment-use count — 2026-12-27
 
 Fork fix. Photo uploads and message attachments take their storage-key extension from `keyExtFromName` (`server/lib/r2-keys.ts`): 1 to 10 letters or digits after the last dot, else `bin`. Upstream solved the same thing differently in `4804c255b` (the extension comes from the sniffed bytes, `sniffedPhotoExt`) and moved attachments to `server/lib/message-attachment.ts`; when that set is taken, upstream's code replaces this helper at those call sites. `POST /comments/{id}/touch` now returns 404 unless the comment belongs to the caller's company; upstream has no such check, so keep it on a later merge.

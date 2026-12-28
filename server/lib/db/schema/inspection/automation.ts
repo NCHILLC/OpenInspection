@@ -156,9 +156,9 @@ export const automationLogs = sqliteTable('automation_logs', {
      * outcome write. A counter incremented at claim time separates them —
      * `attempts = 0` is the first, anything else is the second.
      *
-     * Not a retry BUDGET. Nothing reads it to decide whether to try again, and
-     * it should stay that way until there is a policy worth encoding; it exists
-     * so the question "was this ever picked up" has an answer at all.
+     * Also a CAP: flush fails the oldest row that reaches MAX_CLAIMS
+     * (services/automation/claim-cap.ts), because a row that kills the isolate
+     * every tick otherwise holds the whole queue behind it.
      * Appended at table end for D1 rebuild safety.
      */
     attempts: integer('attempts').notNull().default(0),
