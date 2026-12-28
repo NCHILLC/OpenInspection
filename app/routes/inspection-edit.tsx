@@ -1453,6 +1453,12 @@ export default function InspectionEditPage() {
    onChangeTier={(tier) => {
     if (saveTier(tier)) state.setInspection((prev) => ({ ...prev, reportTier: tier }));
    }}
+   onPropertyTypeSaved={(propertyType) => {
+    // Patch the editor's copy so the select keeps the pick, then reload the
+    // loader so the surfaces that read it (the units switcher) follow.
+    state.setInspection((prev) => ({ ...prev, propertyType: propertyType ?? undefined }));
+    revalidator.revalidate();
+   }}
   />
  );
 

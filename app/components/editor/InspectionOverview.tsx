@@ -46,6 +46,7 @@ interface InspectionOverviewProps {
     savingCommercial: boolean;
     onChangeSubtype: (subtype: string | null) => void;
     onChangeTier: (tier: ReportTier) => void;
+    onPropertyTypeSaved: (propertyType: string | null) => void;
 }
 
 export function InspectionOverview({
@@ -62,6 +63,7 @@ export function InspectionOverview({
     savingCommercial,
     onChangeSubtype,
     onChangeTier,
+    onPropertyTypeSaved,
 }: InspectionOverviewProps) {
     // Read once, so the three gates below cannot disagree about the same house.
     const bag = inspection as Record<string, unknown>;
@@ -102,6 +104,7 @@ export function InspectionOverview({
                     perUnitMode={bag.unitInspectionMode === "per_unit"}
                     hasPcaNarrative={Object.values(pcaNarrative ?? {})
                         .some((v) => typeof v === "string" && v.trim().length > 0)}
+                    onSaved={onPropertyTypeSaved}
                 />
             </div>
             {/* Commercial PCA Phase T — subtype + report tier selectors. Gated on

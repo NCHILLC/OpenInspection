@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Property type keeps the saved pick — 2026-12-28
+
+Ported by hand from upstream `23a6ac64d` (its "Property type" bullet only). Upstream fixed it inside `packages/field-ui`, which this fork does not have, so the commit cannot be cherry-picked. The editor skips loader revalidation after POSTs, so after a property type save the select snapped back to the old type and the leave-commercial confirm stayed open until a page reload. `PropertyTypeControl` now calls `onSaved` when the server accepts the write; the editor patches its copy of the inspection and revalidates, so the units switcher follows. A refused write shows an error toast (`editor_property_type_save_failed`). On a later merge of the field-ui move, upstream's version replaces this one.
+
 ## Automation queue gives up on a row after 10 pickups — 2026-12-28
 
 Fork fix. A queued row that flush has picked up 10 times without finishing is marked failed ("gave up after 10 pickups ...") before the batch is claimed, so the rows behind it go out. In production one report email was claimed 3556 times (12-15 to 12-18): each tick the Worker was stopped inside its send, which no try/catch sees, and oldest-first draining put it at the head of every batch. Only the first capped row in drain order fails per tick, because the rows queued behind it were counted on the same ticks without being started. See `server/services/automation/claim-cap.ts`. Upstream has no cap (`git log main..upstream/main -- server/services/automation/delivery.ts`: it only logs `maxAttempts`), so keep this on a later merge; `delivery.ts` conflicts there in one line, the `pending` assignment.

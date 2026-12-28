@@ -16,9 +16,13 @@
  * `window.confirm` is forbidden in this codebase; the modal is the shared DS one,
  * mirroring the lossy per_unit → tagged switch in UnitsManager.
  */
-import { describe, it, expect } from "vitest";
+import { useState } from "react";
+import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
+
+const toasts: Array<{ message: string; variant?: string }> = [];
+vi.mock("~/hooks/useToast", () => ({ pushToast: (t: { message: string; variant?: string }) => toasts.push(t) }));
 
 import { PropertyTypeControl } from "~/components/editor/PropertyTypeControl";
 import { IDEMPOTENCY_FIELD } from "~/hooks/useGuardedSubmit";
@@ -32,6 +36,7 @@ const COMMERCIAL: Props = {
   reportTier: "full_pca",
   perUnitMode: true,
   hasPcaNarrative: true,
+  onSaved: () => {},
 };
 
 function renderControl(props: Partial<Props> = {}, costItems = [{ id: "c1" }, { id: "c2" }]) {
@@ -179,5 +184,70 @@ describe("PropertyTypeControl", () => {
     const { findByTestId, calls } = renderControl();
     fireEvent.change(await findByTestId("property-type-select"), { target: { value: "commercial" } });
     await waitFor(() => expect(calls).toHaveLength(0));
+  });
+});
+
+/**
+ * "Classification doesn't stick" (first-inspection item 7, 2026-12-14). The
+ * editor skips loader revalidation after POSTs, so nothing refreshes the
+ * `propertyType` prop by itself: the parent takes the new value from `onSaved`.
+ * The host below keeps it in state the way the editor does and never reloads,
+ * so a control that waited for a refresh snaps back here. Ported from upstream
+ * 23a6ac64d (`property-type-control.saved.test.tsx`).
+ */
+describe("PropertyTypeControl after a save", () => {
+  function renderHosted(start: string | null, actionOk: boolean) {
+    const saved: Array<string | null> = [];
+    let posts = 0;
+    toasts.length = 0;
+    function Host() {
+      const [type, setType] = useState<string | null>(start);
+      return (
+        <PropertyTypeControl
+          {...COMMERCIAL}
+          propertyType={type}
+          perUnitMode={false}
+          hasPcaNarrative={false}
+          onSaved={(next) => { saved.push(next); setType(next); }}
+        />
+      );
+    }
+    const Stub = createRoutesStub([
+      { path: "/edit", Component: Host, action: async () => { posts += 1; return { ok: actionOk, intent: "save-settings" }; } },
+      { path: "/resources/cost-items", loader: () => ({ items: [] }) },
+    ]);
+    const utils = render(<Stub initialEntries={["/edit"]} />);
+    return { ...utils, saved, posts: () => posts };
+  }
+
+  it("keeps the new type in the select once the save lands, with no reload", async () => {
+    const u = renderHosted("single_family", true);
+    const select = (await u.findByTestId("property-type-select")) as unknown as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "multi_unit" } });
+    await waitFor(() => expect(u.saved).toEqual(["multi_unit"]));
+    await waitFor(() => expect(select.disabled).toBe(false));
+    expect(select.value).toBe("multi_unit");
+    expect(toasts).toHaveLength(0);
+  });
+
+  it("leaving commercial: the confirm closes by itself once the save is accepted", async () => {
+    const u = renderHosted("commercial", true);
+    const select = (await u.findByTestId("property-type-select")) as unknown as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "single_family" } });
+    fireEvent.click(await u.findByTestId("property-type-confirm"));
+    await waitFor(() => expect(u.queryByTestId("property-type-confirm")).toBeNull());
+    expect(u.saved).toEqual(["single_family"]);
+    expect(select.value).toBe("single_family");
+  });
+
+  it("a refused save keeps the stored type and says so", async () => {
+    const u = renderHosted("single_family", false);
+    const select = (await u.findByTestId("property-type-select")) as unknown as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "multi_unit" } });
+    await waitFor(() => expect(u.posts()).toBe(1));
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0]?.variant).toBe("error");
+    expect(u.saved).toEqual([]);
+    expect(select.value).toBe("single_family");
   });
 });
