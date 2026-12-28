@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Upload key extension and comment-use count — 2026-12-27
+
+Fork fix. Photo uploads and message attachments take their storage-key extension from `keyExtFromName` (`server/lib/r2-keys.ts`): 1 to 10 letters or digits after the last dot, else `bin`. Upstream solved the same thing differently in `4804c255b` (the extension comes from the sniffed bytes, `sniffedPhotoExt`) and moved attachments to `server/lib/message-attachment.ts`; when that set is taken, upstream's code replaces this helper at those call sites. `POST /comments/{id}/touch` now returns 404 unless the comment belongs to the caller's company; upstream has no such check, so keep it on a later merge.
+
 ## Editor header date uses the display time zone — 2026-12-21 (#214)
 
 Fork fix. `useInspectionState` now requires `timeZone` next to `locale`, so the Worker and the browser format the same day. `formatDate` keeps a bare `YYYY-MM-DD` on its own day whatever zone is passed. Upstream's `packages/field-ui/src/hooks/useInspection.ts` still formats without a zone, so keep this on a later merge.

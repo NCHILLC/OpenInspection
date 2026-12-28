@@ -22,6 +22,17 @@
  * (checked rather than assumed). Anything under `_platform/` is deployment
  * data, out of scope for per-tenant list, meter and purge by construction.
  */
+/**
+ * The extension to put in a key, taken from an uploaded file name: 1 to 10
+ * letters or digits after the last dot, lowercased, else `bin`. A file name is
+ * client text; anything wider would let `/`, `?` or an unbounded string into
+ * the key.
+ */
+export function keyExtFromName(name: string): string {
+  const m = /\.([a-z0-9]{1,10})$/i.exec(name);
+  return m ? m[1]!.toLowerCase() : 'bin';
+}
+
 export const r2Keys = {
   /**
    * An authority's published form PDF. NOT tenant-scoped -- see the exception in

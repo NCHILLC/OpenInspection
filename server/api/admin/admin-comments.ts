@@ -148,6 +148,7 @@ const touchCommentRoute = createRoute(withMcpMetadata({
             description: 'Updated usage row',
             content: { 'application/json': { schema: CommentTouchResponseSchema } },
         },
+        404: { description: 'Not found' },
     },
     security: [{ bearerAuth: [] }],
     operationId: "touchTenantComment",
@@ -349,6 +350,11 @@ const adminCommentsRoutes = createApiRouter()
         if (!userId) throw Errors.Unauthorized();
         const now = new Date();
         const db = getDrizzle(c);
+
+        // The id comes from the client: only count a use of this tenant's own library entry.
+        const comment = await db.select({ id: comments.id }).from(comments)
+            .where(and(eq(comments.id, id), eq(comments.tenantId, tenantId))).get();
+        if (!comment) throw Errors.NotFound('Comment not found');
 
         const existing = await db.select().from(commentUsage)
             .where(and(

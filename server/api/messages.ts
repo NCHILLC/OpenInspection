@@ -34,7 +34,7 @@ import { resolveClientActor } from '../lib/portal-client-actor';
 import { buildPortalUrl } from '../lib/portal-urls';
 import { getBaseUrl, resolveTenantSlug } from '../lib/url';
 import type { HonoConfig } from '../types/hono';
-import { r2Keys } from '../lib/r2-keys';
+import { r2Keys, keyExtFromName } from '../lib/r2-keys';
 import { messageThreadRoutes } from './messages-threads';
 import { r2Get } from '../lib/r2/objects';
 
@@ -159,7 +159,7 @@ async function storeAttachment(
     const detected = detectMime(buf);
     if (!detected && !file.name.toLowerCase().endsWith('.heic')) throw Errors.BadRequest('unsupported file type');
     const id = crypto.randomUUID();
-    const ext = (file.name.split('.').pop() || 'bin').toLowerCase().slice(0, 8);
+    const ext = keyExtFromName(file.name);
     // Each upload gets a fresh UUID (id) that serves as both the message bucket
     // and the attachment id — the attachment IS the addressable unit here.
     const key = r2Keys.messageAttachment(tenantId, id, id, ext);

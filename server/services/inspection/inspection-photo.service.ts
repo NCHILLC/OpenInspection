@@ -14,11 +14,9 @@ import type { ScopedDB } from '../../lib/db/scoped';
 import { InspectionSubService } from './base';
 import { templateSnapshotSectionsOrNone } from './shared';
 import type { InspectionService } from '../inspection.service';
-import { r2Keys } from '../../lib/r2-keys';
+import { r2Keys, keyExtFromName } from '../../lib/r2-keys';
 import { copyPhotoFiles, type PhotoFiles } from '../../lib/media/copy-photo';
 import { readResultsDataOrEmpty, requireResultsData, resolveLegacyPhotoTarget } from '../../lib/inspection/report-results';
-
-const extFromName = (n: string) => (n.split('.').pop() || 'bin').toLowerCase();
 
 /** D1's JSON column comes back as a string (D1) or a parsed object (driver
  *  cache). Normalize either into a record; an empty object when absent. */
@@ -105,7 +103,7 @@ export class InspectionPhotoService extends InspectionSubService {
         await this.facade.getInspection(id, tenantId); // Ownership check
 
         const mediaId = crypto.randomUUID();
-        const ext = extFromName(file.name);
+        const ext = keyExtFromName(file.name);
         const key = r2Keys.inspectionPhoto(tenantId, id, mediaId, ext);
         await this.putPhoto(this.r2, key, file);
         return key;
@@ -259,7 +257,7 @@ export class InspectionPhotoService extends InspectionSubService {
         const id = crypto.randomUUID();
         const safeName = (file.name || 'photo').replace(/[^a-zA-Z0-9._-]/g, '_');
         const mediaId = id; // the pool row id serves as the stable mediaId
-        const key = r2Keys.inspectionPhoto(tenantId, inspectionId, mediaId, extFromName(safeName));
+        const key = r2Keys.inspectionPhoto(tenantId, inspectionId, mediaId, keyExtFromName(safeName));
         await this.putPhoto(this.r2, key, file);
 
         const uploadedAt = Date.now();
