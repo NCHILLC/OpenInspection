@@ -201,6 +201,19 @@ export async function getNetReceivedCents(
 }
 
 /**
+ * What is still owed on an invoice: its total minus what the ledger has net
+ * received, never below zero. THE one definition: the card charge, the pay
+ * pages and the mark-paid remainder all read it, so they cannot disagree.
+ */
+export async function getOutstandingCents(
+    rawDb: AnyDb,
+    tenantId: string,
+    invoice: { id: string; amountCents: number },
+): Promise<number> {
+    return Math.max(0, invoice.amountCents - await getNetReceivedCents(rawDb, tenantId, invoice.id));
+}
+
+/**
  * Money HELD against an order — collected, with no invoice behind it yet.
  *
  * This is the number `heldDepositCount` counts one row at a time on the QBO

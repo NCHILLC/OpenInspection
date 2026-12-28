@@ -31,7 +31,7 @@
   "server/services/concierge.service.ts": 596,
   "server/api/inspections/publish.ts": 592,
   "server/api/inspections/core.ts": 587,
-  "server/api/bookings/agreement.ts": 583,
+  "server/api/bookings/agreement.ts": 585,
   "scripts/check-agent-terms-classification.mjs": 580,
   "app/lib/collab/results-binding.ts": 574,
   "scripts/check-erasure-manifest.mjs": 572,

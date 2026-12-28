@@ -24,6 +24,7 @@ import publicVerifyRoutes from './public/verify';
 import publicInspectorProfileRoutes from './public/inspector-profile';
 import { PublicInvoiceBodySchema } from '../lib/validations/invoice.schema';
 import { getDrizzle } from '../lib/route-helpers';
+import { getOutstandingCents } from '../services/payment-ledger.service';
 import { readCourtesyTranslationForReport } from '../lib/translation/read-for-report';
 import { COURTESY_TRANSLATION_LOCALE, PublicReportResponseSchema } from '../lib/validations/courtesy-translation.schema';
 
@@ -499,7 +500,8 @@ const publicReportRoutes = createApiRouter()
             privacyUrl: brand?.privacyUrl ?? null,
             termsUrl: brand?.termsUrl ?? null,
         };
-        const view = PublicInvoiceBodySchema.parse({ ...inv, lineItems, brand: brandView, tenantSlug: tenantRow?.slug ?? null });
+        const balanceDueCents = await getOutstandingCents(getDrizzle(c), tenantId, inv);
+        const view = PublicInvoiceBodySchema.parse({ ...inv, balanceDueCents, lineItems, brand: brandView, tenantSlug: tenantRow?.slug ?? null });
         return c.json({ success: true as const, data: view }, 200);
     })
     .openapi(payIntentRoute, async (c) => {
@@ -530,15 +532,18 @@ const publicReportRoutes = createApiRouter()
         if (!inv) return c.json({ success: false as const, error: { code: 'NOT_FOUND', message: 'Invoice not found' } }, 404);
 
         try {
+            // Charge what is still owed, never the invoice total: a deposit or part-payment
+            // already received is not collected twice. The page is told the same figure.
+            const outstandingCents = await getOutstandingCents(getDrizzle(c), tenantId, inv);
             const { StripeService } = await import('../services/stripe.service');
             const svc = new StripeService(secretKey);
             const { clientSecret } = await svc.createPaymentIntent(
-                { id: inv.id, amountCents: inv.amountCents, inspectionId: inv.inspectionId, status: inv.status, paidAt: inv.paidAt },
+                { id: inv.id, amountCents: inv.amountCents, outstandingCents, inspectionId: inv.inspectionId, status: inv.status, paidAt: inv.paidAt },
                 // Phase B — charge in the invoice's snapshot currency (Stripe lowercases,
                 // e.g. 'cad'), not a hardcoded USD, so the charge matches the billed amount.
                 { tenantId, currency: inv.currency, descriptionPrefix: 'Inspection invoice' },
             );
-            return c.json({ success: true as const, data: { clientSecret, publishableKey, amountCents: inv.amountCents } }, 200);
+            return c.json({ success: true as const, data: { clientSecret, publishableKey, amountCents: outstandingCents } }, 200);
         } catch (err) {
             if (err instanceof InvoiceNotPayableError) {
                 return c.json({ success: false as const, error: { code: 'INVOICE_NOT_PAYABLE', message: err.message } }, 409);

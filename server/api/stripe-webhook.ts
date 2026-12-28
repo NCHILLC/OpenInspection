@@ -134,9 +134,27 @@ api.post('/', async (c) => {
     const invoiceId = settled.purpose.invoiceId;
     let appended: Awaited<ReturnType<typeof c.var.services.invoice.markPaid>>;
     try {
-        appended = await c.var.services.invoice.markPaid(invoiceId, tenantId, 'oi', 'card');
+        // Record what Stripe actually took when the event says so; an event with no
+        // amount or intent id falls back to settling the remainder.
+        const card = settled.amountCents > 0 && settled.providerRef
+            ? { amountCents: settled.amountCents, providerRef: settled.providerRef }
+            : undefined;
+        appended = card
+            ? await c.var.services.invoice.markPaid(invoiceId, tenantId, 'oi', 'card', card)
+            : await c.var.services.invoice.markPaid(invoiceId, tenantId, 'oi', 'card');
         if (settled.inspectionId) {
-            await c.var.services.inspection.markPaymentReceived(tenantId, settled.inspectionId);
+            // The report gate opens when the invoice is PAID. A card settlement records only
+            // what Stripe took, which can be less than the total, and a redelivery appends
+            // nothing and must not re-open a gate the owner re-locked. The plain remainder
+            // call settles in full.
+            let releaseGate = !card;
+            if (card && appended !== null) {
+                const invoice = await c.var.services.invoice.findById(tenantId, invoiceId);
+                releaseGate = Boolean(invoice?.paidAt) && !invoice?.voidedAt;
+            }
+            if (releaseGate) {
+                await c.var.services.inspection.markPaymentReceived(tenantId, settled.inspectionId);
+            }
         }
     } catch (e) {
         if (e instanceof AppError && e.status === 404) {
