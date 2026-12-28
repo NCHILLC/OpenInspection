@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type * as Y from "yjs";
-import { readResultMap } from "~/lib/collab/results-binding";
+import { bindResultMap, readResultMap } from "~/lib/collab/results-binding";
 import { addPhotoEntries, photoIdentity, type PhotoRecord } from "~/lib/collab/photo-destination";
 import { resolvePhotoDisplayKey } from "~/components/media-studio/photo-display-key";
 import { pushToast } from "~/hooks/useToast";
@@ -69,9 +69,15 @@ async function copyPhotos(inspectionId: string, picked: PhotoRecord[]): Promise<
  * files, so the original stays where it was and deleting either never removes the other.
  */
 export function InspectionPhotoPicker({ doc, inspectionId, sections, destination, onClose }: Props) {
+    // The doc object keeps its identity across edits: follow its results so new or moved photos show.
+    const [results, setResults] = useState(() => readResultMap(doc));
+    useEffect(() => {
+        setResults(readResultMap(doc));
+        return bindResultMap(doc, setResults);
+    }, [doc]);
     const groups = useMemo(
-        () => inspectionPhotoGroups(readResultMap(doc), sections, destination.unitId, inspectionId),
-        [doc, sections, destination.unitId, inspectionId],
+        () => inspectionPhotoGroups(results, sections, destination.unitId, inspectionId),
+        [results, sections, destination.unitId, inspectionId],
     );
     const [picked, setPicked] = useState<PhotoRecord[]>([]);
     const [busy, setBusy] = useState(false);
@@ -79,12 +85,17 @@ export function InspectionPhotoPicker({ doc, inspectionId, sections, destination
     const toggle = (p: PhotoRecord) => setPicked((cur) => (isPicked(p) ? cur.filter((q) => q.key !== p.key) : [...cur, p]));
 
     const add = async () => {
-        setBusy(true);
-        const { copies, failed } = await copyPhotos(inspectionId, picked);
         const { itemId, sectionId, unitId, defect, tabs } = destination;
         const fk = findingKey(unitId, sectionId, itemId);
-        const ready = !defect || prepareDefectPhotoMove(doc, fk, defect, tabs);
-        const added = ready && addPhotoEntries(doc, { findingKey: fk, ...(defect ? { defectTarget: defect } : {}) }, copies) ? copies.length : 0;
+        // Check the destination before copying, so a refused one leaves no copied files behind.
+        if (defect && !prepareDefectPhotoMove(doc, fk, defect, tabs)) {
+            pushToast({ message: m.editor_photoreuse_defect_gone(), variant: "error", durationMs: 8000 });
+            onClose();
+            return;
+        }
+        setBusy(true);
+        const { copies, failed } = await copyPhotos(inspectionId, picked);
+        const added = addPhotoEntries(doc, { findingKey: fk, ...(defect ? { defectTarget: defect } : {}) }, copies) ? copies.length : 0;
         setBusy(false);
         if (added) pushToast({ message: m.editor_photoreuse_added({ count: added }), variant: "success", durationMs: 3000 });
         if (failed || added < copies.length) pushToast({ message: m.editor_photoreuse_failed(), variant: "error", durationMs: 8000 });
