@@ -4,7 +4,7 @@ import { HEADER_OVERFLOW } from "~/components/editor/header-visibility";
 import { m } from "~/paraglide/messages";
 
 export interface HeaderOverflowMenuProps {
-  /** Opens the manual sign modal. Mirrors the `xl` Sign button. */
+  /** Opens the manual sign modal. Mirrors the inline Sign button. */
   onSign: () => void;
   /** Advisory lifecycle move; null once the fieldwork is already complete. */
   onFinishFieldwork: (() => void) | null;
@@ -27,8 +27,8 @@ export interface HeaderOverflowMenuProps {
  * "priority+" bar would be the textbook answer, but it renders nothing useful
  * during SSR and costs bundle this Worker does not have.
  *
- * The trigger itself is `xl:hidden`: Sign, version history and the theme
- * control all reappear at `xl`, so at that width the menu would be empty.
+ * The trigger carries the theme row's class: theme is the last control to
+ * return to the header, so from that width on the menu would be empty.
  */
 export function HeaderOverflowMenu({
   onSign,
@@ -56,7 +56,7 @@ export function HeaderOverflowMenu({
         aria-expanded={open}
         aria-label={m.editor_header_more()}
         title={m.editor_header_more()}
-        className="xl:hidden"
+        className={HEADER_OVERFLOW.theme.row}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h.01M12 12h.01M19 12h.01" />
