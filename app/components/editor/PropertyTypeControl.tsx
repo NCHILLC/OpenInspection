@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Button, Modal, Select, type SelectOption } from "@core/shared-ui";
 import { useGuardedSubmit } from "~/hooks/useGuardedSubmit";
+import { pushToast } from "~/hooks/useToast";
 import { m } from "~/paraglide/messages";
 import {
   INSPECTION_PROPERTY_TYPES,
@@ -24,6 +25,12 @@ interface PropertyTypeControlProps {
   perUnitMode: boolean;
   /** True when any ASTM PCA narrative block has text. */
   hasPcaNarrative: boolean;
+  /**
+   * Called with the new classification once the server accepts it. The editor
+   * skips loader revalidation after POSTs (`should-revalidate.ts`), so the
+   * parent must patch its own copy of the inspection or the select snaps back.
+   */
+  onSaved: (propertyType: string | null) => void;
 }
 
 /**
@@ -71,8 +78,13 @@ export function PropertyTypeControl({
   reportTier,
   perUnitMode,
   hasPcaNarrative,
+  onSaved,
 }: PropertyTypeControlProps) {
-  const { submit, busy } = useGuardedSubmit();
+  const { submit, busy, fetcher } = useGuardedSubmit<{ ok?: boolean }>();
+  // The write in flight: its value, and the fetcher result it must replace.
+  // Comparing results (not `fetcher.state`) settles each write exactly once,
+  // even on a render that runs before the fetcher leaves "idle".
+  const sent = useRef<{ value: string | null; before: unknown } | null>(null);
   // A second, read-only fetcher: the cost-item count is not in the editor loader
   // (the drawer self-loads), and it is the number the inspector most needs before
   // agreeing — money already entered. Loaded only when the modal opens, through
@@ -93,17 +105,29 @@ export function PropertyTypeControl({
    * clearing the classification would silently do nothing.
    */
   function save(next: string) {
-    submit(
+    const value = next === "" ? null : next;
+    const accepted = submit(
       {
         // Reuses the inspection-metadata PATCH relay deliberately. This IS a
         // metadata patch on the same endpoint the settings sheet uses, and a
         // second intent issuing the identical PATCH would be duplication.
         intent: "save-settings",
-        payload: JSON.stringify({ propertyType: next === "" ? null : next }),
+        payload: JSON.stringify({ propertyType: value }),
       },
       { method: "POST" },
     );
+    if (accepted) sent.current = { value, before: fetcher.data };
   }
+
+  // Settle the write: an accepted one goes to the editor's state, a refused one
+  // is said out loud (the select stays on the stored type).
+  useEffect(() => {
+    const write = sent.current;
+    if (!write || fetcher.state !== "idle" || fetcher.data === write.before) return;
+    sent.current = null;
+    if (fetcher.data?.ok) onSaved(write.value);
+    else pushToast({ message: m.editor_property_type_save_failed(), variant: "error", durationMs: 6000 });
+  }, [fetcher.state, fetcher.data, onSaved]);
 
   function onPick(next: string) {
     if (next === current) return;
@@ -117,8 +141,9 @@ export function PropertyTypeControl({
     save(next);
   }
 
-  // Close the confirm once the write lands; the editor revalidates and this
-  // component re-renders on the new classification.
+  // Close the confirm once the write lands and `onSaved` has put the new
+  // classification into the editor's state. A refused write leaves it open to
+  // retry or cancel.
   useEffect(() => {
     if (pending !== null && !busy && propertyType === (pending === "" ? null : pending)) {
       setPending(null);
