@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { automationLogs, tenantConfigs } from '../../lib/db/schema';
 import { formatDateTime } from '../../lib/format';
 import { readTenantDisplay } from '../../lib/inspection/scheduled-date-display';
 import { logger } from '../../lib/logger';
+import { EVENT_STATUS } from '../../lib/status/event-status';
 import { deliverAction } from '../../lib/automation-core';
 import { buildBaseTemplateVars } from './template-vars';
 import { createOiTemplateStore } from './template-store';
@@ -114,18 +115,24 @@ export async function deliverTemplatedEmail(
     if (log.eventId && !log.eventId.startsWith('reminder:') && !log.eventId.startsWith('auto:')) {
         try {
             const { eventTypes, inspectionEvents } = await import('../../lib/db/schema');
-            const ev = await db.select().from(inspectionEvents).where(eq(inspectionEvents.id, log.eventId)).get();
-            if (ev) {
-                const et = await db.select().from(eventTypes).where(eq(eventTypes.id, ev.eventTypeId as string)).get();
-                vars.event_type_name    = (et?.name as string) ?? '';
-                // Format the client-facing scheduled time in the RECIPIENT
-                // tenant's locale + timezone (external client -> tenant defaults),
-                // not the server default (which anchored UTC with no locale).
-                // `display` is that same pair, resolved once above.
-                vars.event_scheduled_at = ev.scheduledAt
-                    ? formatDateTime(ev.scheduledAt as Date, display)
-                    : '';
+            const ev = await db.select().from(inspectionEvents)
+                .where(and(eq(inspectionEvents.id, log.eventId), eq(inspectionEvents.tenantId, inspection.tenantId))).get();
+            // Queued mail outlives its visit: cancel and delete leave the log
+            // row pending, so this is where it is stopped.
+            if (!ev || ev.status === EVENT_STATUS.CANCELLED) {
+                await db.update(automationLogs).set({ status: 'skipped', error: 'visit cancelled or deleted' })
+                    .where(eq(automationLogs.id, log.id));
+                return;
             }
+            const et = await db.select().from(eventTypes).where(eq(eventTypes.id, ev.eventTypeId as string)).get();
+            vars.event_type_name    = (et?.name as string) ?? '';
+            // Format the client-facing scheduled time in the RECIPIENT
+            // tenant's locale + timezone (external client -> tenant defaults),
+            // not the server default (which anchored UTC with no locale).
+            // `display` is that same pair, resolved once above.
+            vars.event_scheduled_at = ev.scheduledAt
+                ? formatDateTime(ev.scheduledAt as Date, display)
+                : '';
         } catch (err) {
             logger.error('Failed to load event vars for automation log', { logId: log.id, eventId: log.eventId }, err instanceof Error ? err : undefined);
         }
