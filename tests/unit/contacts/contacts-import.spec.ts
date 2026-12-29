@@ -87,6 +87,17 @@ describe('importContacts', () => {
         expect(rows.map((r) => r.name).sort()).toEqual(['Alice', 'Bob']);
     });
 
+    it('keeps a line break inside a quoted cell in one contact, and counts it as one row', async () => {
+        const csv = ['Name,Email,Notes', 'Alice,alice@x.com,"line one', 'line two"', 'Bob,bob@x.com,ok'].join('\r\n');
+        const mapping = { name: 'Name', email: 'Email' };
+        const result = await importContacts(testDb as any, TENANT_ID, csv, mapping);
+        expect(result).toEqual({ inserted: 2, skipped: 0, errors: [] });
+        const rows = await testDb.select().from(schema.contacts).all();
+        expect(rows.map((r) => r.name).sort()).toEqual(['Alice', 'Bob']);
+        const bad = await importContacts(testDb as any, TENANT_ID, `${csv}\r\nCarol,not-an-email,`, mapping);
+        expect(bad.errors.map((e) => e.row)).toEqual([4]);
+    });
+
     it('records per-row errors with row numbers', async () => {
         const csv = ['n,e', 'Charlie,not-an-email'].join('\n');
         const result = await importContacts(testDb as any, TENANT_ID, csv, { name: 'n', email: 'e' });
