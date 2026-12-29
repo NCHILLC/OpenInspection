@@ -2,7 +2,7 @@
  * Decide an upload's real type from its first bytes. The declared Content-Type is client controlled, so a
  * client could store anything under an image key by labelling it; this looks at the file itself. Pure and
  * bounded: callers pass at most `HEAD_BYTES` bytes (see `headBytes`), never the whole body.
- * The HEIF rule mirrors `looksLikeHeif` in packages/field-ui (browser side, async on a Blob).
+ * The HEIF rule mirrors upstream's `looksLikeHeif` in packages/field-ui (browser side; not in this fork).
  */
 import { Errors } from '../errors';
 import { MAX_PHOTO_BYTES } from './limits';
@@ -21,7 +21,7 @@ async function headBytes(blob: Blob): Promise<Uint8Array> {
 const text = (b: Uint8Array, at: number) => String.fromCharCode(...b.subarray(at, at + 4));
 const startsWith = (b: Uint8Array, sig: number[]) => b.length >= sig.length && sig.every((v, i) => b[i] === v);
 
-const HEIF_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs', 'mif1', 'msf1']);
+const HEIF_BRANDS = new Set(['heic', 'heif', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs', 'mif1', 'msf1']);
 
 /**
  * The `ftyp` brands of an ISO base media file (major first, then the compatible list), or null when it is not one.
@@ -52,6 +52,8 @@ function sniffPhotoType(b: Uint8Array): PhotoType | null {
  * The size check runs before the body is read.
  */
 export async function checkPhotoUpload(file: File): Promise<PhotoType> {
+    // A multipart `file` field sent as text arrives as a string despite the route's cast.
+    if (typeof (file as unknown) !== 'object' || file === null) throw Errors.BadRequest('A photo file is required');
     if (file.size > MAX_PHOTO_BYTES) {
         throw Errors.BadRequest(`Photo exceeds ${MAX_PHOTO_BYTES} bytes (got ${file.size})`);
     }
