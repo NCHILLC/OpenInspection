@@ -18,6 +18,7 @@ import { resolveAutomationCompanyName } from '../../services/automation/company-
 import { AGREEMENT_LANGUAGE_DISCLOSURE } from '../../lib/legal/agreement-language-disclosure';
 
 import { fireAndForget } from '../../lib/fire-and-forget';
+import { getOutstandingCents } from '../../services/payment-ledger.service';
 
 // Local aliases for the literal unions the DB columns are narrowed to in the
 // JSON responses below. Kept file-local (not exported) so the public router
@@ -96,6 +97,7 @@ const getCheckoutByTokenRoute = createRoute(withMcpMetadata({
                                 id: z.string(),
                                 amountCents: z.number().int(),
                                 amountPaidCents: z.number().int().nullable().describe('Cumulative amount received in cents; null when no figure was recorded'),
+                                balanceDueCents: z.number().int().describe('What the signer is still asked to pay: the total minus what the payment ledger has received, never below zero. The pay-intent route charges this same figure.'),
                                 status: z.enum(['paid', 'partial', 'unpaid']),
                             }).nullable().describe('Latest invoice for the inspection, or null'),
                             payment: z.object({
@@ -378,7 +380,7 @@ const agreementRoutes = createApiRouter()
                     progress: { signed: signedCount, total: signers.length },
                 },
                 invoice: invoiceRow && invoiceStatus
-                    ? { id: invoiceRow.id, amountCents: invoiceRow.amountCents, amountPaidCents: invoiceRow.amountPaidCents ?? null, currency: invoiceRow.currency, status: invoiceStatus }
+                    ? { id: invoiceRow.id, amountCents: invoiceRow.amountCents, amountPaidCents: invoiceRow.amountPaidCents ?? null, balanceDueCents: await getOutstandingCents(db, tenantId, invoiceRow), currency: invoiceRow.currency, status: invoiceStatus }
                     : null,
                 payment: {
                     required: inspectionRow.paymentRequired === true,
