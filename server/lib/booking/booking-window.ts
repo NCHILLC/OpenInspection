@@ -8,7 +8,7 @@
  * 540 for all-day, 240 for morning or afternoon, 180 for anything else (including
  * a page that has not chosen a window yet).
  */
-export const DEFAULT_BOOKING_WINDOW_MIN = 180;
+const DEFAULT_BOOKING_WINDOW_MIN = 180;
 
 /**
  * The window to judge a slot over when the caller has not said which time slot the
