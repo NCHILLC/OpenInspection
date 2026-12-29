@@ -425,8 +425,16 @@ export class InspectionDocDO extends DurableObject<AppEnv> {
         // Identity comes from the forwarded headers exactly as /ws and
         // /restructure take it; without it persist() skips the D1 write and the
         // flush would silently do nothing.
+        //
+        // Only an edit still waiting for the debounce (timer, or the alarm that
+        // outlives hibernation) is written. Publish flushes every report, also one
+        // never opened in the editor, whose object starts EMPTY: writing that
+        // replaced the findings saved in D1 with nothing (#144).
         if (url.pathname.endsWith('/flush')) {
             if (req.method !== 'POST') return new Response('method not allowed', { status: 405 });
+            if (this.persistTimer === null && (await this.ctx.storage.getAlarm()) === null) {
+                return new Response(null, { status: 204 });
+            }
             const headerTenantId     = req.headers.get('x-tenant-id');
             const headerInspectionId = req.headers.get('x-inspection-id');
             const headerReportId     = req.headers.get('x-report-id');

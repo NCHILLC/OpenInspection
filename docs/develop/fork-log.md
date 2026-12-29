@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Publish no longer empties a report nobody opened in the editor — 2026-12-29 (#144)
+
+Fork fix. The publish route's flush (fork-only, `27f9f9de`) asked the report's collab Durable Object to write its document to D1 even when the object had never been opened. Such an object starts empty, so findings saved in D1 another way (the results API, offline sync, a re-inspection copy) were replaced with nothing on publish. `/flush` now writes only when an edit is still waiting for the debounce: the in-memory timer, or the storage alarm that outlives hibernation. Upstream wrote its own flush (`server/durable-objects/inspection-doc.ts` on `upstream/main`) and guards it on open sockets; keep the fork's guard on a later merge, or take upstream's, but never an unguarded persist. Test: `tests/workers/collab-persist-without-row.spec.ts`, "leaves D1 alone when the document was never opened".
+
 ## Booking honours an inspection's length — 2026-12-28 (#227)
 
 Taken from upstream `185eca58`, `0a9c155f`, `fee55ed0` and the spec fix `d3dc714e8`, except one part of `185eca58`. The slot list and the post-insert arbitration compared only start times, so a 3-hour inspection at 09:00 left 09:30 to 11:30 bookable. Now a recorded `duration_min` blocks every start whose booking window overlaps it, the arbitration uses the same window rule plus a re-check against time off added since, a public booking writes its length and instants in the insert, and `GET /api/public/slots` takes `timeSlot`. Skipped: `185eca58`'s give-back of the inspection allowance when a booking loses the race (`retractLostBooking`, `PlanQuotaGuard.releaseInspection(quantity)`, `booking-lost-allowance.spec.ts`). It is a separate defect in plan-quota code and conflicted with this fork's guard. On a later merge, take it from upstream as its own change.

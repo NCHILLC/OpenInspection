@@ -204,6 +204,28 @@ describe('POST /flush', () => {
         expect(data[FINDING_KEY]?.rating).toBe('Defect');
     });
 
+    // #144 side finding: publish flushes EVERY report, including one nobody ever
+    // opened in the live editor. Such an object starts with an empty document, and
+    // writing that over D1 erased every finding the report held.
+    it('leaves D1 alone when the document was never opened', async () => {
+        const inspectionId = 'insp-flush-fresh-' + crypto.randomUUID().slice(0, 8);
+        const reportId = `rpt-${inspectionId}`;
+        await b.DB
+            .prepare('INSERT INTO inspection_results (id, tenant_id, inspection_id, report_id, data, last_synced_at) VALUES (?, ?, ?, ?, ?, 0)')
+            .bind(crypto.randomUUID(), TENANT, inspectionId, reportId, JSON.stringify({ [FINDING_KEY]: { rating: 'Defect' } }))
+            .run();
+
+        const stub = b.INSPECTION_DOC.get(b.INSPECTION_DOC.idFromName(`${TENANT}:${reportId}`));
+        const res = await stub.fetch('https://do/flush', {
+            method: 'POST',
+            headers: { 'x-tenant-id': TENANT, 'x-inspection-id': inspectionId, 'x-report-id': reportId },
+        });
+        expect(res.status).toBe(204);
+
+        const data = JSON.parse((await readRow(inspectionId))!.data) as Record<string, { rating?: string }>;
+        expect(data[FINDING_KEY]?.rating, 'a flush of an unopened document must not erase the findings').toBe('Defect');
+    });
+
     it('refuses a GET — flushing is a write', async () => {
         const inspectionId = 'insp-flush-get-' + crypto.randomUUID().slice(0, 8);
         const stub = b.INSPECTION_DOC.get(b.INSPECTION_DOC.idFromName(`${TENANT}:${inspectionId}`));
