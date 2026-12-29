@@ -275,6 +275,38 @@ describe('B-28 booking TOCTOU', () => {
      * change, not a hole in this one. `custom` still means one exact time, so
      * it is what states "the same slot" now.
      */
+    // Issue #228: 19:00Z is mid-afternoon in New York, so both 08:00 starts are
+    // over. The later clock makes TEST_DATE yesterday, which the schema's
+    // one-day slack lets through.
+    it.each([['today', 0], ['yesterday', 1]])(
+        'refuses a time already past (%s) with no booking rules set',
+        async (_label, daysLater) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(Date.parse(`${TEST_DATE}T19:00:00Z`) + daysLater * 86_400_000);
+            try {
+                const res = await postBook(buildApp(), bookingBody());
+                expect(res.status).toBe(409);
+                expect(await db.select().from(inspections).all()).toHaveLength(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
+
+    it('the public slot list offers nothing already past (#228)', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.parse(`${TEST_DATE}T19:00:00Z`));
+        try {
+            const res = await buildApp().request(
+                `/slots?tenant=${TENANT_SLUG}&date=${TEST_DATE}`, {}, FAKE_ENV, FAKE_EXEC_CTX,
+            );
+            const body = await res.json() as { data: { slots: Array<{ available: boolean }> } };
+            expect(body.data.slots.map(s => s.available)).toEqual([false, false, false, false]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('sequential double-booking of the same slot is rejected with 409', async () => {
         const app = buildApp();
         expect((await postBook(app, bookingBody())).status).toBe(200);

@@ -215,7 +215,7 @@ export async function admitBooking(
     // accepted here is one the post-insert arbitration accepts.
     const windowMin = bookingWindowMin(await service.serviceTotalMinutes(tenantId, serviceIdsForQual), body.timeSlot);
     const { slots, outsideServiceArea } = await service.getTenantSlots(
-        tenantId, body.date, serviceIdsForQual, qualifiedIds, propertyZip, windowMin,
+        tenantId, body.date, serviceIdsForQual, qualifiedIds, propertyZip, windowMin, { refusePast: true },
     );
     if (outsideServiceArea) {
         throw Errors.Conflict('No inspector currently serves that area. Please contact the company directly to schedule.');

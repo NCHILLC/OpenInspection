@@ -260,7 +260,7 @@ export const bookingsRoutes = bookingsRouter
         const totalMin = await c.var.services.booking.serviceTotalMinutes(tenantRow.id, ids);
         const windowMin = timeSlot ? bookingWindowMin(totalMin, timeSlot) : widestBookingWindowMin(totalMin);
         const all = await c.var.services.booking.getTenantSlots(
-            tenantRow.id, date, ids, undefined, propertyZip ?? null, windowMin,
+            tenantRow.id, date, ids, undefined, propertyZip ?? null, windowMin, { refusePast: true },
         );
         const slots = all.slots.map(s => ({
             time: s.time,

@@ -201,6 +201,8 @@ export class BookingService {
      *
      * @param qualifiedIds Optional precomputed result of getQualifiedInspectorIds to avoid duplicate lookups.
      * @param propertyZip  The property's ZIP when the booking carries one.
+     * @param opts.refusePast Public booking sets this: a start already past in
+     * the company zone is not bookable. Staff views leave it off.
      */
     async getTenantSlots(
         tenantId: string,
@@ -209,6 +211,7 @@ export class BookingService {
         qualifiedIds?: string[],
         propertyZip?: string | null,
         windowMin?: number,
+        opts: { refusePast?: boolean } = {},
     ): Promise<{
         slots: Array<{ time: string; available: boolean; inspectorIds: string[] }>;
         holidayAdvisory?: { date: string; name: string };
@@ -282,9 +285,10 @@ export class BookingService {
                 // unbookable. Applied here rather than inside the grid builder
                 // so the reason stays a property of the tenant's POLICY, not of
                 // anyone's calendar.
-                const blocked = rules.inactive ? false : !applyBookingRules({
+                const verdict = applyBookingRules({
                     ...rules, civilDate: dateStr, slotTime: time, nowMs: Date.now(),
-                }).allowed;
+                });
+                const blocked = !verdict.allowed && (verdict.reason !== 'past' || !!opts.refusePast);
                 return {
                     time,
                     available: !blocked && ids.size > 0,
