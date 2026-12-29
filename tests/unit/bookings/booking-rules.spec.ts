@@ -68,11 +68,15 @@ describe('booking rules are civil-time rules, evaluated in the tenant zone', () 
         })).toEqual({ allowed: false, reason: 'min_lead' });
     });
 
-    it('unconfigured rules allow everything', () => {
-        expect(applyBookingRules({
+    it('unconfigured rules allow every slot that is not past', () => {
+        const rules = {
             minLeadHours: 0, sameDayCutoffTime: null, tenantTz: CHICAGO,
-            civilDate: '2020-01-01', slotTime: '08:00', nowMs: Date.now(),
-        })).toEqual({ allowed: true, reason: null });
+            civilDate: MONDAY, slotTime: '08:00',
+        };
+        expect(applyBookingRules({ ...rules, nowMs: at(MONDAY, '08:00') }))
+            .toEqual({ allowed: true, reason: null });
+        expect(applyBookingRules({ ...rules, nowMs: at(MONDAY, '08:01') }))
+            .toEqual({ allowed: false, reason: 'past' });
     });
 
     it('malformed stored values mean "no rule", never a crash or an accidental block', () => {
@@ -121,6 +125,19 @@ describe('getTenantSlots enforces the rules on the computed grid', () => {
         expect(slots.length).toBeGreaterThan(0);
         expect(slots.every(s => s.available === false)).toBe(true);
         expect(slots.every(s => s.inspectorIds.length === 0)).toBe(true);
+    });
+
+    it('with no rules configured, only starts not yet past are offered (#228)', async () => {
+        await db.insert(tenantConfigs).values({
+            tenantId: 't1', defaultTimezone: CHICAGO, updatedAt: new Date(),
+        });
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(wallClockToEpochMs(MONDAY, '08:30', CHICAGO)));
+
+        const { slots } = await svc.getTenantSlots('t1', MONDAY, [], undefined, null, undefined, { refusePast: true });
+        expect(slots.map(s => [s.time, s.available])).toEqual([
+            ['08:00', false], ['08:30', true], ['09:00', true], ['09:30', true],
+        ]);
     });
 
     it('with no rules configured the same grid is fully bookable', async () => {

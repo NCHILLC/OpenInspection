@@ -18,7 +18,7 @@ import { epochMsToWallClockYmd, epochMsToWallClockHm, wallClockToEpochMs, resolv
  */
 
 /** Why a slot is not offerable. `null` when it is. */
-type BookingRuleBlockReason = 'min_lead' | 'same_day_cutoff';
+type BookingRuleBlockReason = 'min_lead' | 'same_day_cutoff' | 'past';
 
 interface BookingRules {
     /** Hours of notice required. 0 = no lead requirement (the default). */
@@ -64,13 +64,13 @@ export function parseMinLeadHours(raw: number | null | undefined): number {
  * always-on rule, so it is evaluated first and its reason wins when both
  * apply. A UI that reports `same_day_cutoff` on a slot that also violates a
  * 48-hour lead would send the client back tomorrow to hit the same wall.
+ * A start already past is refused even with neither rule set; `past` comes
+ * last, so it is reported only when no configured rule blocks the slot.
  */
 export function applyBookingRules(input: BookingRuleInput): BookingRuleVerdict {
     const { civilDate, slotTime, tenantTz, nowMs } = input;
     const minLeadHours = parseMinLeadHours(input.minLeadHours);
     const cutoff = parseCutoffTime(input.sameDayCutoffTime);
-    if (minLeadHours === 0 && cutoff === null) return ALLOWED;
-
     const slotMs = wallClockToEpochMs(civilDate, slotTime, tenantTz);
 
     if (minLeadHours > 0 && slotMs - nowMs < minLeadHours * 3600_000) {
@@ -86,14 +86,14 @@ export function applyBookingRules(input: BookingRuleInput): BookingRuleVerdict {
         }
     }
 
+    if (slotMs < nowMs) return { allowed: false, reason: 'past' };
+
     return ALLOWED;
 }
 
 /** What a tenant's booking rules amount to, resolved once per slot request. */
 export interface LoadedBookingRules extends BookingRules {
     tenantTz: string;
-    /** True when neither rule is configured — the caller can skip the filter. */
-    inactive: boolean;
 }
 
 /** Loader beside the rules, same shape as `loadSlotGridOptions` in slot-rules.ts. */
@@ -113,6 +113,5 @@ export async function loadBookingRules(
         minLeadHours,
         sameDayCutoffTime,
         tenantTz: resolveTenantTimeZone(row?.defaultTimezone),
-        inactive: minLeadHours === 0 && sameDayCutoffTime === null,
     };
 }

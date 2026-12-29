@@ -17,9 +17,9 @@ import { createApiResponseSchema } from './shared.schema';
  * tenant has been resolved, so it cannot know that zone. No zone on earth is a
  * full day from UTC (the extremes are UTC-12 and UTC+14), so one day of slack
  * makes a false rejection impossible while still refusing every date that is
- * past by any reading. The tenant-zone-exact refusal belongs where the zone is
- * known — `server/services/booking/booking-admission.ts`, which already resolves
- * it — and this is the bound that holds when nothing else does.
+ * past by any reading. The tenant-zone-exact refusal happens where the zone is
+ * known — `server/lib/booking/booking-rules.ts`, applied to the slots that
+ * admission books from — and this is the bound that holds when nothing else does.
  *
  * The two predicates are exported so the bounds are testable without building a
  * request; the slack itself is not — it is an implementation detail of the
