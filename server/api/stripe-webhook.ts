@@ -133,6 +133,9 @@ api.post('/', async (c) => {
 
     const invoiceId = settled.purpose.invoiceId;
     let appended: Awaited<ReturnType<typeof c.var.services.invoice.markPaid>>;
+    // A card payment that settled on a void invoice is recorded for a refund
+    // decision (#233); it opens no report gate and goes to no book of record.
+    let voided = false;
     try {
         // Record what Stripe actually took when the event says so; an event with no
         // amount or intent id falls back to settling the remainder.
@@ -142,19 +145,18 @@ api.post('/', async (c) => {
         appended = card
             ? await c.var.services.invoice.markPaid(invoiceId, tenantId, 'oi', 'card', card)
             : await c.var.services.invoice.markPaid(invoiceId, tenantId, 'oi', 'card');
-        if (settled.inspectionId) {
-            // The report gate opens when the invoice is PAID. A card settlement records only
-            // what Stripe took, which can be less than the total, and a redelivery appends
-            // nothing and must not re-open a gate the owner re-locked. The plain remainder
-            // call settles in full.
-            let releaseGate = !card;
-            if (card && appended !== null) {
-                const invoice = await c.var.services.invoice.findById(tenantId, invoiceId);
-                releaseGate = Boolean(invoice?.paidAt) && !invoice?.voidedAt;
-            }
-            if (releaseGate) {
-                await c.var.services.inspection.markPaymentReceived(tenantId, settled.inspectionId);
-            }
+        // The report gate opens when the invoice is PAID. A card settlement records only
+        // what Stripe took, which can be less than the total, and a redelivery appends
+        // nothing and must not re-open a gate the owner re-locked. The plain remainder
+        // call settles in full.
+        let releaseGate = !card;
+        if (card && appended !== null) {
+            const invoice = await c.var.services.invoice.findById(tenantId, invoiceId);
+            voided = Boolean(invoice?.voidedAt);
+            releaseGate = Boolean(invoice?.paidAt) && !voided;
+        }
+        if (settled.inspectionId && releaseGate) {
+            await c.var.services.inspection.markPaymentReceived(tenantId, settled.inspectionId);
         }
     } catch (e) {
         if (e instanceof AppError && e.status === 404) {
@@ -179,7 +181,7 @@ api.post('/', async (c) => {
     // total only when no deposit was taken. A redelivery appends nothing and
     // therefore pushes nothing — the requestid stays as the second line of
     // defence rather than the only one.
-    if (c.env.QBO_CLIENT_ID && appended) {
+    if (c.env.QBO_CLIENT_ID && appended && !voided) {
         const push = appended;
         c.executionCtx.waitUntil((async () => {
             try {

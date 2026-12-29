@@ -33,7 +33,7 @@ import {
     getOutstandingCents,
     seedLedgerFromInvoiceRecord,
 } from './payment-ledger.service';
-import type { AppendedPayment } from './payment-ledger.service';
+import type { AppendedPayment, PaymentEntry } from './payment-ledger.service';
 import { syncInspectionPaymentGate } from './invoice-payment-gate';
 
 /** What Stripe reports it took, and the intent id that makes a redelivery a no-op. */
@@ -80,13 +80,37 @@ export async function markPaid(
 ): Promise<AppendedPayment | null> {
     const existing = await db.select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.tenantId, tenantId))).get();
     if (!existing) throw Errors.NotFound('Invoice not found');
-    if (existing.voidedAt) throw Errors.Conflict('This invoice is void; it cannot take a payment.');
+    if (existing.voidedAt && !cardSettlement) throw Errors.Conflict('This invoice is void; it cannot take a payment.');
     // A card payment Stripe already took is recorded for exactly what it took. The
     // remainder arithmetic below would record less (or nothing, on an invoice already
     // paid) when another payment landed between the charge being created and settling:
     // money charged and absent from the ledger. The provider reference makes a
     // redelivery a no-op, and an overpayment stays visible and refundable.
     if (cardSettlement) {
+        const entry: PaymentEntry = {
+            invoiceId: id,
+            inspectionId: existing.inspectionId,
+            kind: 'balance',
+            amountCents: cardSettlement.amountCents,
+            method: 'card',
+            provider: 'stripe',
+            providerRef: cardSettlement.providerRef,
+        };
+        // Stripe can take the money after the invoice was voided: the client had the pay
+        // form open (#233). Refusing it left the money out of the ledger. It is recorded
+        // against the void invoice, which stays void, so it counts as no revenue and opens
+        // no report gate; it shows in that invoice's payments, where the office decides
+        // whether to refund it.
+        if (existing.voidedAt) {
+            const appended = await recordPayment(db, tenantId, entry);
+            if (appended) {
+                logger.error('Stripe card payment settled on a void invoice: recorded against it for a refund decision', {
+                    invoiceId: id.slice(0, 8), tenantId: tenantId.slice(0, 8),
+                    amountCents: cardSettlement.amountCents,
+                });
+            }
+            return appended;
+        }
         await seedLedgerFromInvoiceRecord(db, tenantId, id);
         const owed = await getOutstandingCents(db, tenantId, existing);
         if (cardSettlement.amountCents > owed) {
@@ -95,15 +119,7 @@ export async function markPaid(
                 overpaidCents: cardSettlement.amountCents - owed,
             });
         }
-        return recordPayment(db, tenantId, {
-            invoiceId: id,
-            inspectionId: existing.inspectionId,
-            kind: 'balance',
-            amountCents: cardSettlement.amountCents,
-            method: 'card',
-            provider: 'stripe',
-            providerRef: cardSettlement.providerRef,
-        });
+        return recordPayment(db, tenantId, entry);
     }
     // Idempotency: webhooks redeliver. A paid invoice stays paid with its
     // ORIGINAL timestamp — no double accounting, no date drift. Returning
