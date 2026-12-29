@@ -5,6 +5,10 @@ type CalendarAuthType = 'oauth' | 'caldav';
 export type CalendarCapability = 'availability_read' | 'events_read_write';
 
 export interface BusyBlock {
+    /**
+     * RFC 3339 instants, or for an all-day event two plain `YYYY-MM-DD` dates
+     * with `end` the day after the last one.
+     */
     start: string;
     end: string;
     // A-polish 10 — provider event id (for keyed upsert) and free/busy status.

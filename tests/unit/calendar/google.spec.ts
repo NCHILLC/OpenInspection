@@ -129,6 +129,28 @@ describe('googleCalendarProvider.listBusy', () => {
     });
 });
 
+describe('googleCalendarProvider.listBusy all-day events', () => {
+    const originalFetch = globalThis.fetch;
+    beforeEach(() => { vi.stubGlobal('fetch', vi.fn()); });
+    afterEach(() => { vi.stubGlobal('fetch', originalFetch); });
+
+    it('keeps the plain dates instead of pinning them to UTC midnight', async () => {
+        vi.mocked(fetch)
+            .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at' }), { status: 200 }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({
+                items: [{ id: 'off', start: { date: '2026-07-14' }, end: { date: '2026-07-15' } }],
+            }), { status: 200 }));
+
+        const blocks = await googleCalendarProvider.listBusy({
+            auth, calendarId: 'primary',
+            range: { from: new Date('2026-07-14T00:00:00Z'), to: new Date('2026-07-21T00:00:00Z') },
+            capability: 'events_read_write',
+        });
+
+        expect(blocks[0]).toMatchObject({ start: '2026-07-14', end: '2026-07-15' });
+    });
+});
+
 /**
  * These assert the HTTP BODY, not the arguments handed to the provider. A test
  * that stubs the provider proves the caller passed `timeZone`; only this proves

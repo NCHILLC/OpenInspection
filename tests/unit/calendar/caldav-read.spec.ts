@@ -163,6 +163,26 @@ describe('appleCalendarProvider.listBusy', () => {
         expect(blocks[0]!.start).toBe('2026-07-14T14:00:00.000Z');
     });
 
+    it('keeps an all-day event as plain dates instead of UTC instants', async () => {
+        const allDay = reportBody([{ href: '/1234567/calendars/work/off.ics', uid: 'off' }]).replace(
+            /<c:calendar-data>[\s\S]*<\/c:calendar-data>/,
+            `<c:calendar-data>BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:off
+DTSTART;VALUE=DATE:20260714
+DTEND;VALUE=DATE:20260716
+END:VEVENT
+END:VCALENDAR</c:calendar-data>`,
+        );
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(allDay, { status: 207 }));
+
+        const blocks = await appleCalendarProvider.listBusy({
+            auth, calendarId: '/1234567/calendars/work/', range: RANGE, capability: 'events_read_write',
+        });
+
+        expect(blocks[0]).toMatchObject({ start: '2026-07-14', end: '2026-07-16' });
+    });
+
     /**
      * The rule that stops the calendar round-tripping has never run against a
      * non-Google identifier. If the read and the write disagreed about what an

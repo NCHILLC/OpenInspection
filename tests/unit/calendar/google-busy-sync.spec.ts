@@ -94,6 +94,30 @@ describe('syncProviderBusyOverrides', () => {
         expect(rows.map(r => r.externalId)).toEqual(['evt-opaque']);
     });
 
+    it('blocks every civil day of all-day and multi-day events west of UTC', async () => {
+        const ny = { ...params, tenantTz: 'America/New_York' };
+        await syncProviderBusyOverrides(db as never, ny, [
+            // All-day Tue + Wed: provider end dates are exclusive.
+            { start: '2026-07-21', end: '2026-07-23', externalId: 'vacation' },
+            // Thu 09:00 to Sat 17:00 local.
+            { start: '2026-07-23T09:00:00-04:00', end: '2026-07-25T17:00:00-04:00', externalId: 'trip' },
+            // Began before the synced range, ends at local midnight.
+            { start: '2026-07-17', end: '2026-07-20', externalId: 'earlier' },
+            { start: '2026-07-26T20:00:00-04:00', end: '2026-07-27T00:00:00-04:00', externalId: 'evening' },
+        ]);
+        const rows = await googleRows();
+        expect(rows.map(r => [r.date, r.startTime, r.endTime])).toEqual([
+            // 'earlier': the range opens on the 19th local; the 17th and 18th are outside it.
+            ['2026-07-19', '00:00', '23:59'],
+            ['2026-07-21', '00:00', '23:59'],
+            ['2026-07-22', '00:00', '23:59'],
+            ['2026-07-23', '09:00', '23:59'],
+            ['2026-07-24', '00:00', '23:59'],
+            ['2026-07-25', '00:00', '17:00'],
+            ['2026-07-26', '20:00', '23:59'],
+        ]);
+    });
+
     it('leaves manual overrides untouched', async () => {
         await db.insert(availabilityOverrides).values({
             id: 'manual-1', tenantId: T, inspectorId: INSP, date: '2026-07-23',
