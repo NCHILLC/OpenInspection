@@ -23,9 +23,10 @@
  *
  * Internals (reads + arithmetic) live in `./pay-split/core`.
  */
-import { and, eq, isNull, gte, lte } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, gte, lte, notInArray, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { inspectionServicePaySplits } from '../lib/db/schema';
+import { inspections, inspectionServices, inspectionServicePaySplits } from '../lib/db/schema';
+import { INSPECTION_STATUS } from '../lib/status/inspection-status';
 import type { InspectionServicePaySplit } from '../lib/db/schema';
 import { syncInspectionAssignments } from '../lib/db/assignment-links';
 import type { AssignmentOpts } from '../lib/db/assignment-links';
@@ -289,16 +290,33 @@ export async function setSplitManually(
  * payroll run. Locking IS the export: once money has moved, an edit would
  * desynchronise the books from what was actually paid, with nothing surfacing
  * the divergence.
+ *
+ * A cancelled inspection is not pay, so its splits stay out and unlocked. A
+ * correction still goes through: it adjusts money an earlier run already paid.
  */
 export async function exportPayroll(
     db: Db, tenantId: string, period: { fromMs: number; toMs: number },
 ): Promise<InspectionServicePaySplit[]> {
+    const cancelledLines = db.select({ id: inspectionServices.id })
+        .from(inspectionServices)
+        .innerJoin(inspections, and(
+            eq(inspections.id, inspectionServices.inspectionId),
+            eq(inspections.tenantId, inspectionServices.tenantId),
+        ))
+        .where(and(
+            eq(inspectionServices.tenantId, tenantId),
+            eq(inspections.status, INSPECTION_STATUS.CANCELLED),
+        ));
     const rows = await db.select().from(inspectionServicePaySplits)
         .where(and(
             eq(inspectionServicePaySplits.tenantId, tenantId),
             isNull(inspectionServicePaySplits.lockedAt),
             gte(inspectionServicePaySplits.createdAt, new Date(period.fromMs)),
             lte(inspectionServicePaySplits.createdAt, new Date(period.toMs)),
+            or(
+                isNotNull(inspectionServicePaySplits.correctsSplitId),
+                notInArray(inspectionServicePaySplits.inspectionServiceId, cancelledLines),
+            ),
         ))
         .all();
     const now = new Date();
