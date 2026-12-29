@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Booking honours an inspection's length — 2026-12-28 (#227)
+
+Taken from upstream `185eca58`, `0a9c155f` and `fee55ed0`, except one part of `185eca58`. The slot list and the post-insert arbitration compared only start times, so a 3-hour inspection at 09:00 left 09:30 to 11:30 bookable. Now a recorded `duration_min` blocks every start whose booking window overlaps it, the arbitration uses the same window rule plus a re-check against time off added since, a public booking writes its length and instants in the insert, and `GET /api/public/slots` takes `timeSlot`. Skipped: `185eca58`'s give-back of the inspection allowance when a booking loses the race (`retractLostBooking`, `PlanQuotaGuard.releaseInspection(quantity)`, `booking-lost-allowance.spec.ts`). It is a separate defect in plan-quota code and conflicted with this fork's guard. On a later merge, take it from upstream as its own change.
+
 ## Property type keeps the saved pick — 2026-12-28
 
 Ported by hand from upstream `23a6ac64d` (its "Property type" bullet only). Upstream fixed it inside `packages/field-ui`, which this fork does not have, so the commit cannot be cherry-picked. The editor skips loader revalidation after POSTs, so after a property type save the select snapped back to the old type and the leave-commercial confirm stayed open until a page reload. `PropertyTypeControl` now calls `onSaved` when the server accepts the write; the editor patches its copy of the inspection and revalidates, so the units switcher follows. A refused write shows an error toast (`editor_property_type_save_failed`). On a later merge of the field-ui move, upstream's version replaces this one.
