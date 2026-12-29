@@ -30,7 +30,7 @@ import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { eq, isNotNull, isNull, and } from 'drizzle-orm';
 import { contacts } from '../lib/db/schema';
 import type { ContactType } from '../lib/db/schema/contact';
-import { parseCsvLine } from '../lib/migration-intake/csv';
+import { parseCsvTable } from '../lib/migration-intake/csv';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,10 +54,8 @@ export async function importContacts(
     csv: string,
     mapping: ImportMapping,
 ): Promise<ImportResult> {
-    const allLines = csv.split(/\r?\n/).filter((l) => l.length > 0);
-    if (allLines.length === 0) return { inserted: 0, skipped: 0, errors: [] };
-    const columns = parseCsvLine(allLines[0]);
-    const dataLines = allLines.slice(1);
+    // Records, not lines: a quoted cell may hold a line break.
+    const { rows: dataRows } = parseCsvTable(csv);
 
     // ── Phase 1: validate every row in memory — zero writes ────────────────
     let skipped = 0;
@@ -67,11 +65,9 @@ export async function importContacts(
         name: string; email: string | null; phone: string | null; agency: string | null;
     }> = [];
 
-    for (let i = 0; i < dataLines.length; i++) {
-        const fields = parseCsvLine(dataLines[i]);
-        const row: Record<string, string> = {};
-        columns.forEach((col, j) => { row[col] = fields[j] ?? ''; });
-        const rowNo = i + 2;
+    for (let i = 0; i < dataRows.length; i++) {
+        const row = dataRows[i]!;
+        const rowNo = i + 2; // the spreadsheet row, not the line in the file
 
         const name = row[mapping.name]?.trim();
         if (!name) { skipped++; continue; }
