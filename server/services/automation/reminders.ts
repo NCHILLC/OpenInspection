@@ -77,7 +77,9 @@ export function AutomationReminders<TBase extends Constructor<AutomationBase & H
                         // Anchor at 09:00 LOCAL in the tenant timezone (was tz-naive 09:00 UTC).
                         // inspections.date is a calendar date (YYYY-MM-DD, no tz); wallClockToEpochMs
                         // interprets 09:00 in the tenant zone. 09:00 is clear of the DST gap.
-                        const inspMs = wallClockToEpochMs(insp.date, '09:00', tenantTz);
+                        // An unreadable date throws (Intl rejects an invalid instant); skip that row, keep the sweep.
+                        let inspMs: number;
+                        try { inspMs = wallClockToEpochMs(insp.date, '09:00', tenantTz); } catch { continue; }
                         if (Number.isNaN(inspMs)) continue;
                         // send_at here is a DISPLAY ESTIMATE only — flush() derives the real
                         // reminder due-time live from the current inspection.date (Task 7),

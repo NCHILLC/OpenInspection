@@ -186,7 +186,9 @@ export function AutomationDelivery<TBase extends Constructor<AutomationBase & Ha
                 // assert it.
                 if (!automation) return false;
                 const tz = reminderTzByTenant.get(inspection.tenantId) ?? 'UTC';
-                const inspMs = wallClockToEpochMs(inspection.date, '09:00', tz);
+                // An unreadable date throws; leave that reminder pending rather than stop every send this tick.
+                let inspMs: number;
+                try { inspMs = wallClockToEpochMs(inspection.date, '09:00', tz); } catch { return false; }
                 if (Number.isNaN(inspMs)) return false;
                 return inspMs - automation.delayMinutes * 60_000 <= nowMs; // derived due-time
             });
