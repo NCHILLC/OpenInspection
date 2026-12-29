@@ -137,4 +137,28 @@ describe('AutomationService.enqueueReminders (Track J D7)', () => {
         expect(log.status).toBe('skipped');
         expect(log.error).toMatch(/no longer active/);
     });
+
+    // #225: booked and rescheduled inspections store a time after the date.
+    it('reminds an inspection whose date carries a time, and the sweep goes on past it', async () => {
+        await reminderRule(1440);
+        const timed = await insp('2026-05-31T14:00:00.000Z');
+        const plain = await insp('2026-05-31', { clientEmail: 'pat@example.com' });
+        expect(await svc.enqueueReminders(NOW)).toBe(2);
+        const [log] = await logsFor(timed);
+        expect(log.sendAt.getTime()).toBe(Date.parse('2026-05-30T09:00:00Z'));
+        expect((await logsFor(plain)).length).toBe(1);
+    });
+
+    it('flush reaches a reminder rescheduled to a date with a time; an unreadable date stays pending without stopping it', async () => {
+        await reminderRule(1440);
+        const moved = await insp('2026-05-31');
+        const broken = await insp('2026-05-31', { clientEmail: 'pat@example.com' });
+        await svc.enqueueReminders(NOW);
+        await db.update(schema.inspections).set({ date: '2026-06-02T10:00' }).where(eq(schema.inspections.id, moved));
+        await db.update(schema.inspections).set({ date: 'not-a-date' }).where(eq(schema.inspections.id, broken));
+        await svc.flush(stubEmailFor, 'Acme', 'https://acme.example.com');
+        // Reached the send step: the fixture rule has no template, so it is skipped there, not left pending.
+        expect((await logsFor(moved))[0]).toMatchObject({ status: 'skipped', error: 'no email template' });
+        expect((await logsFor(broken))[0].status).toBe('pending');
+    });
 });

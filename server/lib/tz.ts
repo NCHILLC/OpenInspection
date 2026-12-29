@@ -141,9 +141,12 @@ export function epochMsToWallClockYmd(ms: number, ianaTz: string): string {
   return epochMsToRfc3339(ms, ianaTz).slice(0, 10);
 }
 
-/** `YYYY-MM-DD` + `HH:MM` interpreted as local wall-clock in `ianaTz` -> UTC epoch ms. */
+/**
+ * `YYYY-MM-DD` + `HH:MM` interpreted as local wall-clock in `ianaTz` -> UTC epoch ms.
+ * Only the first 10 characters of `dateYmd` are read: booked and rescheduled inspections store a time after the date.
+ */
 export function wallClockToEpochMs(dateYmd: string, timeHm: string, ianaTz: string): number {
-  const [y, mo, d] = dateYmd.split('-').map(Number);
+  const [y, mo, d] = dateYmd.slice(0, 10).split('-').map(Number);
   const [h, mi] = timeHm.split(':').map(Number);
   // Guess: treat the wall-clock as UTC, then correct by the offset at that guess.
   const guess = Date.UTC(y, mo - 1, d, h, mi, 0);
