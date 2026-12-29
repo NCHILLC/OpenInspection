@@ -161,9 +161,12 @@ export const appleCalendarProvider: CalendarProvider = {
             const calendarData = row.props['calendar-data'];
             if (!calendarData) continue;
             for (const event of parseVEvents(calendarData)) {
+                // A whole day stays a plain date: as an instant it would shift
+                // to the evening before in zones west of UTC.
+                const asBound = (ms: number) => new Date(ms).toISOString().slice(0, event.allDay ? 10 : undefined);
                 blocks.push({
-                    start: new Date(event.startMs).toISOString(),
-                    end: new Date(event.endMs).toISOString(),
+                    start: asBound(event.startMs),
+                    end: asBound(event.endMs),
                     // ⚠️ The RESOURCE HREF, not the UID. The href is what a
                     // write must address AND what `listOwnExternalIds` compares
                     // against — one identifier used by both sides is the only

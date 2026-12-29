@@ -34,7 +34,7 @@ import type { BusyBlock, CalendarAuth } from './provider';
 export const SYNC_WINDOW_DAYS = 30;
 
 export interface ImportResult {
-    /** Override rows written (one per surviving provider event). */
+    /** Override rows written (one per surviving event per day it covers). */
     upserted: number;
     /** Events the provider returned, before the rules ran. */
     totalEvents: number;
