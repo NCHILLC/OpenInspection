@@ -247,6 +247,26 @@ describe('pay-split population', () => {
             expect(rows[0].amountCents).toBe(30000);                    // untouched
             expect(rows[1].correctsSplitId).toBe(id);
         });
+
+        const cancel = () => db.update(inspections).set({ status: 'cancelled' })
+            .where(and(eq(inspections.tenantId, T), eq(inspections.id, INSP))).run();
+        const runPayroll = () => exportPayroll(db, T, { fromMs: 0, toMs: Date.now() + 1000 });
+
+        it('leaves a cancelled inspection out of the run and unlocked', async () => {
+            await cancel();
+
+            expect(await runPayroll()).toEqual([]);
+            expect((await splits())[0].lockedAt).toBeNull();
+        });
+
+        it('still exports a correction to pay already sent before the cancellation', async () => {
+            const id = (await splits())[0].id;
+            await runPayroll();
+            await cancel();
+            await correctSplit(db, T, id, { amountCents: -30000, reason: 'cancelled' });
+
+            expect((await runPayroll()).map(s => s.amountCents)).toEqual([-30000]);
+        });
     });
 
     describe('orphans', () => {

@@ -7306,7 +7306,7 @@
       }
     },
     "summary": "Lock and export pay for a period",
-    "description": "Locks every unlocked pay split created inside the given period and returns them as one payroll run. Locking IS the export: once money has moved an edit would desynchronise the books from what was actually paid, so a later adjustment has to be recorded as a correction row instead."
+    "description": "Locks every unlocked pay split created inside the given period and returns them as one payroll run. Splits on a cancelled inspection are left out and stay unlocked; corrections are always included. Locking IS the export: once money has moved an edit would desynchronise the books from what was actually paid, so a later adjustment has to be recorded as a correction row instead."
   },
   {
     "operationId": "exportTenant",
