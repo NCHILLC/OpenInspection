@@ -22,7 +22,7 @@
  * overlap only when a webhook lands after the invoice was raised, and the apply
  * step below handles that case rather than assuming it away.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { inspections, tenantConfigs } from '../../lib/db/schema';
 import { inspectionServices } from '../../lib/db/schema/inspection/services';
@@ -98,9 +98,12 @@ export async function quoteCancellation(
         .where(eq(tenantConfigs.tenantId, tenantId))
         .get();
 
+    // Only live rows price the order (#230): a voided invoice is not the price
+    // and holds none of the payments, and a removed service is not money. The
+    // refund writer takes the invoice off this quote, so the charge agrees.
     const invoice = await db.select({ id: invoices.id, amountCents: invoices.amountCents })
         .from(invoices)
-        .where(and(eq(invoices.tenantId, tenantId), eq(invoices.inspectionId, inspectionId)))
+        .where(and(eq(invoices.tenantId, tenantId), eq(invoices.inspectionId, inspectionId), isNull(invoices.voidedAt)))
         .orderBy(desc(invoices.createdAt))
         .limit(1)
         .get();
@@ -110,7 +113,11 @@ export async function quoteCancellation(
         priceOverride: inspectionServices.priceOverride,
     })
         .from(inspectionServices)
-        .where(and(eq(inspectionServices.tenantId, tenantId), eq(inspectionServices.inspectionId, inspectionId)))
+        .where(and(
+            eq(inspectionServices.tenantId, tenantId),
+            eq(inspectionServices.inspectionId, inspectionId),
+            eq(inspectionServices.active, true),
+        ))
         .all();
 
     const priceCents = getEffectivePriceCents({
