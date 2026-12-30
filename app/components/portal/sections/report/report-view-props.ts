@@ -51,6 +51,7 @@ export function reportViewProps(
   const reportId = data.inspectionId ?? "";
   return {
     inspectionId: data.inspectionId ?? "",
+    propertyState: data.propertyState ?? null,
     address: data.address ?? "",
     date: data.date ?? "",
     inspectorName: data.inspectorName ?? null,
