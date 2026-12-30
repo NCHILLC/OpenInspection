@@ -502,16 +502,21 @@ jobs:
       # is why they are two runners rather than one run — each gets its own
       # worker and its own D1 by construction.
       - name: E2E tests
+        env:
+          # Keep Wrangler logs even when Playwright pipes the web server output.
+          WRANGLER_LOG_PATH: ${{ github.workspace }}/wrangler-logs
         run: npm run ${{ matrix.suite.script }} -- --reporter=list,github,html
 
       # ⚠️ Per-leg artifact name. upload-artifact@v4 FAILS on a duplicate name
       # rather than merging, so a matrix that uploads must key the name on the
       # matrix value — otherwise the second leg's failure upload kills the job
       # that was already failing, and the report you wanted is the thing you lose.
-      - name: Upload Playwright report on failure
+      - name: Upload Playwright report and Wrangler logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-${{ matrix.suite.id }}
-          path: playwright-report/
+          path: |
+            playwright-report/
+            wrangler-logs/*.log
           retention-days: 7
