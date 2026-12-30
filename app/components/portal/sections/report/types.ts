@@ -311,6 +311,7 @@ interface StyleProfileClient {
 export interface ReportLoaderResult {
   inspectionId: string;
   address: string;
+  propertyState?: string | null;
   date: string;
   inspectorName: string | null;
   coverPhotoUrl: string | null;

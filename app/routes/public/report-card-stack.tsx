@@ -127,12 +127,13 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
  // the theme `theme`. Read those (falling back to any top-level aliases) so the
  // report header shows the real address + inspector instead of blanks.
  const meta = d as unknown as {
-   inspection?: { propertyAddress?: string | null; date?: string | null; inspectorName?: string | null };
+   inspection?: { propertyAddress?: string | null; propertyState?: string | null; date?: string | null; inspectorName?: string | null };
    theme?: string;
  } | undefined;
  const raw = d as unknown as Record<string, unknown> | undefined;
  return {
  inspectionId: d?.inspectionId ?? params.id ?? "",
+ propertyState: meta?.inspection?.propertyState ?? null,
  address: d?.address ?? meta?.inspection?.propertyAddress ?? "",
  date: d?.date ?? meta?.inspection?.date ?? "",
  inspectorName: d?.inspectorName ?? meta?.inspection?.inspectorName ?? null,

@@ -63,12 +63,13 @@ export async function loadReportSection(
     const refusal = ((body as { error?: { code?: string } }).error?.code) ?? null;
     const d = ((body as Record<string, unknown>).data ?? {}) as unknown as ReportLoaderResult | undefined;
     const meta = d as unknown as {
-      inspection?: { propertyAddress?: string | null; date?: string | null; inspectorName?: string | null };
+      inspection?: { propertyAddress?: string | null; propertyState?: string | null; date?: string | null; inspectorName?: string | null };
       theme?: string;
     } | undefined;
     const raw = d as unknown as Record<string, unknown> | undefined;
     return {
       inspectionId: d?.inspectionId ?? inspectionId,
+      propertyState: meta?.inspection?.propertyState ?? null,
       address: d?.address ?? meta?.inspection?.propertyAddress ?? "",
       date: d?.date ?? meta?.inspection?.date ?? "",
       inspectorName: d?.inspectorName ?? meta?.inspection?.inspectorName ?? null,

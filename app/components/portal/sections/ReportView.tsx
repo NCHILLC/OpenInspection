@@ -41,6 +41,7 @@ import { ReportUnavailable } from "./report/ReportUnavailable";
 import { ReportExportBar } from "./report/ReportExportBar";
 import { ReportHeader } from "./report/ReportHeader";
 import { ReportCoverPhoto } from "./report/ReportCoverPhoto";
+import { ResidentialSummary, isNorthCarolina } from "./report/ResidentialSummary";
 import { ReportSummaryStats } from "./report/ReportSummaryStats";
 import { ReportReviewLink } from "./report/ReportReviewLink";
 import { ReportSectionBlock } from "./report/ReportSectionBlock";
@@ -108,14 +109,8 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
   const tenant = props.tenant;
   const id = props.reportId || data.inspectionId;
   const urlToken = props.token;
-  // Standalone page = full chrome (page background + big address title block).
-  // Inline in the Hub (default) = bare: the Hub supplies the page container,
-  // header and address, so we drop the page shell + duplicate address title.
   const standalone = props.showStandaloneChrome ?? false;
 
-  // The Summary is a residential deliverable. A commercial report (reportTier
-  // set) has its own PCA Executive Summary and never enters Summary mode, so a
-  // `?summary=1` link or summary PDF render of one shows the full report.
   const summaryAvailable = !data.reportTier;
   const [filter, setFilter] = useState<FilterKey>(
     !summaryAvailable && data.initialFilter === "summary" ? "all" : data.initialFilter ?? "all",
@@ -183,7 +178,8 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
     .flatMap((s) => s.items)
     .filter((item) => repairItems[item.id]);
 
-  const filteredSections = sectionsForFilter(data.sections, filter);
+  const nc = summaryAvailable && isNorthCarolina(data.propertyState, data.address);
+  const filteredSections = filter === "summary" ? [] : sectionsForFilter(data.sections, filter);
 
   return (
     <ReportHalfScope
@@ -241,9 +237,8 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
         />
       )}
 
-      <ReportCoverPhoto coverPhotoUrl={data.coverPhotoUrl} address={data.address} printMode={data.printMode} />
-
-      <ReportSummaryStats sections={data.sections} total={data.stats.total} />
+      {filter !== "summary" && <ReportCoverPhoto coverPhotoUrl={data.coverPhotoUrl} address={data.address} printMode={data.printMode} />}
+      {!nc && filter !== "summary" && <ReportSummaryStats sections={data.sections} total={data.stats.total} />}
 
       {/* Building Profile — Commercial PCA Phase F */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6">
@@ -256,7 +251,7 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
       {/* `data-report-body` marks where the report's own content starts. The
           notice that says which document is the record has to sit ABOVE it, in
           every half, and "above" is only checkable against a named boundary. */}
-      <div data-report-body className={`max-w-4xl mx-auto px-4 sm:px-6 ${repairPanel ? "pb-[65vh]" : "pb-32"}`}>
+      <div data-report-body className={`max-w-4xl mx-auto px-4 sm:px-6 print:pb-0 ${repairPanel ? "pb-[65vh]" : "pb-32"}`}>
         {/* PCA Skeleton — Commercial PCA Phase S front matter. data.pcaReport is
             null for non-commercial reports (server gates it in getReportData), so
             PcaSkeleton renders nothing on residential home inspections. The
@@ -270,6 +265,11 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
             Task 19a — `tocPages` (undefined on the web + PDF pass 1) fills the
             reserved page-ref slot with real page numbers on pass 2, resolved
             server-side by extractAnchorPages against the pass-1 render. */}
+        {(filter === "summary" || (filter === "all" && nc && !showingTranslation)) && (
+          <ResidentialSummary sections={data.sections} notice={nc && !showingTranslation} standalone={filter === "summary"}
+            mediaVisible={mediaVisible} renderMediaTile={renderMediaTile} showPhotos={data.photoMode !== "appendix"} />
+        )}
+        {nc && filter !== "summary" && <ReportSummaryStats sections={data.sections} total={data.stats.total} />}
         {filter === "summary" && <ReportReviewLink href={data.ccrLink} />}
         <ReportToc entries={data.outline ?? []} tocPages={data.tocPages} />
         <PcaSkeleton
@@ -288,7 +288,7 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
         />
         {/* Commercial PCA Phase U — per-unit matrix + exception detail (gated on
             per_unit mode; renders nothing otherwise → report byte-identical). */}
-        <PerUnitReportBlock data={data} />
+        {filter !== "summary" && <PerUnitReportBlock data={data} />}
         {filteredSections.map((section, sectionIdx) => (
           <ReportSectionBlock
             key={section.id}
@@ -318,7 +318,7 @@ function ReportHalf(props: ReportViewProps & { forcedHalf?: "en" | "translated" 
           section + the cost tables, before signature/verification) so it
           reads as the report's final content block, matching the real-PCA
           layout. Suppressed entirely (renders null) outside 'appendix' mode. */}
-      {data.photoMode === "appendix" && (
+      {filter !== "summary" && data.photoMode === "appendix" && (
         <div className="max-w-4xl mx-auto px-4 sm:px-6 mb-6">
           <PhotoAppendix photos={data.photoAppendix ?? []} isPrint={data.printMode} />
         </div>
