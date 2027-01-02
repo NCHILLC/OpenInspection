@@ -32,7 +32,8 @@ import { FindingsIndicator } from "../editor-shared/FindingsIndicator";
 import { makeDefectPhotoChip } from "./DefectPhotoChip";
 import { ItemReasonSheet } from "./ItemReasonSheet";
 import { requiresLimitation, createCustomLimitation, type CustomLimitation } from "../../lib/limitations";
-import { CANNED_TAB_IDS, cannedTabLabel } from "../editor-shared/canned-comment-types";
+import { cannedTabLabel } from "../editor-shared/canned-comment-types";
+import { shownTabIds, resolveTab } from "./item-editor-tabs";
 import { ItemPhotoStrip, type StripPhoto } from "../media-studio/ItemPhotoStrip";
 import type { AttachedRepairItem } from "../../hooks/useFindings";
 import type { ItemAttribute } from "../../lib/types";
@@ -244,9 +245,16 @@ export function ItemEditor({
  // participate (that's the migration selling point — years of accumulated
  // language come along).
  const [libraryMatches, setLibraryMatches] = useState<LibraryMatch[]>([]);
+ // The tab strip, and the tab on screen: not `activeTab` when the item lacks that one. Up here for the search.
+ const tabs = (item?.tabs || {}) as ItemTabs;
+ const shownIds = shownTabIds(tabs, !!onAddCustomDefect);
+ // Visible canned tabs. Not a useMemo: three tabs at most.
+ const visibleTabs = shownIds.map((id) => ({ id, label: cannedTabLabel(id), count: getIncludedSet(tabs, result, id).size || undefined }));
+ const stripTabs = isPhone ? phoneTabs(visibleTabs) : visibleTabs;
+ const tab = resolveTab(activeTab, stripTabs);
  useEffect(() => {
  const q = defectQuery.trim();
- if (activeTab !== "defects" || q.length < 2 || !onSearchLibrary) {
+ if (tab !== "defects" || q.length < 2 || !onSearchLibrary) {
  setLibraryMatches([]);
  return;
  }
@@ -260,29 +268,22 @@ export function ItemEditor({
  }).catch(() => { /* search is best-effort */ });
  }, 250);
  return () => { cancelled = true; clearTimeout(t); };
- }, [defectQuery, activeTab, onSearchLibrary]);
+ }, [defectQuery, tab, onSearchLibrary]);
 
  if (!item) return null;
 
- const tabs = (item.tabs || {}) as ItemTabs;
- const hasTabs = item.type === "rich" && tabs && (
- (tabs.information && tabs.information.length > 0) ||
- (tabs.limitations && tabs.limitations.length > 0) ||
- (tabs.defects && tabs.defects.length > 0)
- );
-
-
- const rawTabEntries = (tabs[activeTab] || []) as Array<CannedInfoComment | CannedDefect>;
+ const hasTabs = item.type === "rich" && shownIds.length > 0;
+ const rawTabEntries = (tabs[tab] || []) as Array<CannedInfoComment | CannedDefect>;
  // B-20: the Defects tab is searchable — canned libraries grow long and the
  // inspector is hunting for "water stain" with one thumb on a roof.
  const currentTabEntries =
- activeTab === "defects" && defectQuery.trim()
+ tab === "defects" && defectQuery.trim()
  ? filterCannedEntries(rawTabEntries, defectQuery)
  : rawTabEntries;
- const includedSet = getIncludedSet(tabs, result, activeTab);
- const selectedChoicesByCannedId = getSelectedChoicesMap(result, activeTab);
- const commentOverrideByCannedId = getCommentOverrideMap(result, activeTab);
- const flaggedByCannedId = getFlaggedMap(result, activeTab);
+ const includedSet = getIncludedSet(tabs, result, tab);
+ const selectedChoicesByCannedId = getSelectedChoicesMap(result, tab);
+ const commentOverrideByCannedId = getCommentOverrideMap(result, tab);
+ const flaggedByCannedId = getFlaggedMap(result, tab);
 
  const levels = ratingLevels && ratingLevels.length > 0 ? ratingLevels : FALLBACK_RATING_LEVELS;
  // Normalised lookup: legacy stored values ('DEF') resolve onto the system's
@@ -336,10 +337,6 @@ export function ItemEditor({
  setCustomFormOpen(false);
  };
 
- // Visible canned tabs (only those with entries). Not a useMemo: it sits after the early return (rules-of-hooks).
- const visibleTabs = CANNED_TAB_IDS
-  .filter((id) => ((tabs[id] || []) as unknown[]).length > 0)
-  .map((id) => ({ id, label: cannedTabLabel(id), count: getIncludedSet(tabs, result, id).size || undefined }));
 
  // Photo count is read in several places (badge, caption, empty-state copy).
  const photoCount = ((result.photos as unknown[]) || []).length;
@@ -575,8 +572,8 @@ export function ItemEditor({
  {/* Canned comments tabs */}
  {hasTabs && (
  <CannedCommentTabs
- visibleTabs={(isPhone ? phoneTabs(visibleTabs) : visibleTabs).map((t) => (tabHasFlag(result, t.id) ? { ...t, label: `${t.label} ⚑` } : t))}
- activeTab={activeTab}
+ visibleTabs={stripTabs.map((t) => (tabHasFlag(result, t.id) ? { ...t, label: `${t.label} ⚑` } : t))}
+ activeTab={tab}
  onChangeTab={(id) => { setNotesTab(false); setActiveTab(id); }}
  extraTab={isPhone ? { id: "notes", label: m.editor_item_tab_notes(), active: notesTab, onSelect: () => setNotesTab(true), panel: notesBlock } : undefined}
  phoneItemLabel={isPhone ? item.label : undefined}

@@ -126,9 +126,9 @@ describe("ItemEditor — the findings indicator is beside the rating, not in it"
     // "There are no defects if there are no findings" — pressing F is how the
     // inspector gets to the place where a finding is recorded.
     it("opens the Defects tab when F is pressed", () => {
-        const { container } = render(<ItemEditor {...base} item={richItem} result={{}} />);
-        // The item opens on Information, which this template leaves empty, so
-        // the defect is not on screen yet.
+        // #164: an item opens on a tab it has, so this one gets an Information entry to open on.
+        const withInfo = { ...richItem, tabs: { ...richItem.tabs, information: [{ id: "n1", title: "Asphalt", comment: "Asphalt." }] } };
+        const { container } = render(<ItemEditor {...base} item={withInfo} result={{}} />);
         expect(within(container).queryByText(/Lifted shingle/)).toBeNull();
         fireEvent.click(indicator(container)!);
         expect(within(container).getByText(/Lifted shingle/)).toBeTruthy();
