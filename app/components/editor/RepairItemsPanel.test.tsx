@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { vi, beforeEach, afterEach } from "vitest";
-import { RepairItemsPanel } from "./RepairItemsPanel";
+import { RepairItemsPanel, forgetRepairCatalog } from "./RepairItemsPanel";
 
 /**
  * Attaching a repair item snapshots the SCOPE of the work onto the finding —
@@ -42,6 +42,8 @@ function mockCatalog(items: unknown[]) {
 }
 
 beforeEach(() => {
+  // A catalogue kept from an earlier test would let the money tests attach a stale, clean entry.
+  forgetRepairCatalog();
   mockCatalog([OPTION]);
 });
 
@@ -114,4 +116,63 @@ test("an already-attached legacy snapshot renders its scope without printing a p
   expect(screen.getByText("Replace the breaker")).toBeTruthy();
   expect(screen.queryByText(/\$150/)).toBeNull();
   expect(screen.queryByText(/\$400/)).toBeNull();
+});
+
+// #266: the editor mounts a new panel for every item, so "the next item" is a
+// second mount of the same page.
+const OPTION_NAME = { name: /Reattach gutter/i };
+
+function openPicker() {
+  const view = render(<RepairItemsPanel attached={[]} onAttach={() => {}} onDetach={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /attach/i }));
+  return view;
+}
+
+async function loadCatalogOnce() {
+  const first = openPicker();
+  await screen.findByRole("option", OPTION_NAME);
+  first.unmount();
+}
+
+const offline = async (): Promise<Response> => {
+  throw new TypeError("Failed to fetch");
+};
+
+/** Mounts the next item's picker and lets its catalogue read settle. */
+async function openOnNextItem(answer: () => Promise<Response>) {
+  const fetchMock = vi.fn(answer);
+  vi.stubGlobal("fetch", fetchMock);
+  const view = openPicker();
+  await act(async () => {});
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  return view;
+}
+
+test.each([
+  ["the device is offline", offline],
+  ["the server answers with an error", async () => Response.json({ items: [] }, { status: 502 })],
+])("the next item's picker keeps the catalogue when %s", async (_why, answer) => {
+  await loadCatalogOnce();
+  await openOnNextItem(answer);
+  expect(screen.getByRole("option", OPTION_NAME)).toBeTruthy();
+});
+
+test("a catalogue that arrives after the inspector moved on is still kept", async () => {
+  let arrive!: (r: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { arrive = resolve; })));
+  openPicker().unmount();
+  await act(async () => arrive(Response.json({ items: [OPTION] })));
+
+  await openOnNextItem(offline);
+  expect(screen.getByRole("option", OPTION_NAME)).toBeTruthy();
+});
+
+test("a later good read replaces the kept catalogue, an empty one included", async () => {
+  await loadCatalogOnce();
+  const online = await openOnNextItem(async () => Response.json({ items: [] }));
+  expect(screen.queryByRole("option", OPTION_NAME)).toBeNull();
+  online.unmount();
+
+  await openOnNextItem(offline);
+  expect(screen.queryByRole("option", OPTION_NAME)).toBeNull();
 });
