@@ -1209,6 +1209,7 @@ export default function InspectionEditPage() {
  const itemEditorEl = state.activeItemId ? (
  <KeyedItemEditor
  sectionId={state.currentSection?.id}
+ unitId={activeUnitId}
  initialTab={isMobile ? "defects" : undefined}
  item={state.activeItem || undefined}
  sectionTitle={state.currentSection?.title}

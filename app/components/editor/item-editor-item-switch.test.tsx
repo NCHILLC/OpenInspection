@@ -49,3 +49,22 @@ describe("ItemEditor on moving to another item (#163)", () => {
     expect(source).not.toMatch(/<ItemEditor\b/);
   });
 });
+
+// #267: a multi-unit inspection repeats the same section and item ids in every
+// unit, so switching unit must start the editor clean as well.
+describe("ItemEditor on switching unit (#267)", () => {
+  it("drops the custom defect draft when the unit changes", () => {
+    const { rerender } = render(<KeyedItemEditor sectionId="s1" unitId="u1" {...base} item={itemA} />);
+    startDraft();
+
+    rerender(<KeyedItemEditor sectionId="s1" unitId="u2" {...base} item={itemA} />);
+
+    expect(screen.queryByDisplayValue("Cracked boot")).toBeNull();
+    expect(screen.queryByLabelText(m.editor_customdefect_title_aria())).toBeNull();
+  });
+
+  it("the inspection editor passes the active unit", () => {
+    const source = readFileSync(resolve(__dirname, "../../routes/inspection-edit.tsx"), "utf8");
+    expect(source).toMatch(/<KeyedItemEditor\s+sectionId=\{[^}]*\}\s+unitId=\{activeUnitId\}/);
+  });
+});

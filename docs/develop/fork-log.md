@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Switching unit starts the item editor clean — 2027-01-02 (#267)
+
+A multi-unit inspection repeats the same section and item ids in every unit, so the #163 key (section and item) kept a half-written custom defect when the inspector switched unit, and submitting it filed it on the other unit. `KeyedItemEditor` now takes `unitId` and the inspection editor passes the active unit. Upstream solved the wider problem differently in `157efd5bc` (a draft store in `packages/field-ui`); this fork keeps the key and takes that store on a later merge if wanted.
+
 ## QuickBooks test tokens no longer expire on a fixed date — 2027-01-02
 
 Taken from upstream `9a7a8376b`, its four `tests/unit/qbo` specs this fork has (`qbo-sync-now-route.spec.ts` is upstream-only). Their token fixtures were good until `2027-01-01`, so from that day every QuickBooks handler test asked for a token refresh and their specs failed on every branch. The fixtures now expire a day after the test runs. Skipped: the same commit's `migrations/meta/0007_snapshot.json` and `0008_snapshot.json` repair and its `seed-marketplace-libraries.ts` change, which belong to upstream's own migration chain and marketplace; take them with those on a later merge.
