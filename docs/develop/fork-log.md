@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## QuickBooks test tokens no longer expire on a fixed date — 2027-01-02
+
+Taken from upstream `9a7a8376b`, its four `tests/unit/qbo` specs this fork has (`qbo-sync-now-route.spec.ts` is upstream-only). Their token fixtures were good until `2027-01-01`, so from that day every QuickBooks handler test asked for a token refresh and their specs failed on every branch. The fixtures now expire a day after the test runs. Skipped: the same commit's `migrations/meta/0007_snapshot.json` and `0008_snapshot.json` repair and its `seed-marketplace-libraries.ts` change, which belong to upstream's own migration chain and marketplace; take them with those on a later merge.
+
 ## Publish no longer empties a report nobody opened in the editor — 2026-12-29 (#144)
 
 Fork fix. The publish route's flush (fork-only, `27f9f9de`) asked the report's collab Durable Object to write its document to D1 even when the object had never been opened. Such an object starts empty, so findings saved in D1 another way (the results API, offline sync, a re-inspection copy) were replaced with nothing on publish. `/flush` now writes only when an edit is still waiting for the debounce: the in-memory timer, or the storage alarm that outlives hibernation. Upstream wrote its own flush (`server/durable-objects/inspection-doc.ts` on `upstream/main`) and guards it on open sockets; keep the fork's guard on a later merge, or take upstream's, but never an unguarded persist. Test: `tests/workers/collab-persist-without-row.spec.ts`, "leaves D1 alone when the document was never opened".
