@@ -44,6 +44,7 @@ import { usePublishCompletedStatus } from "~/hooks/usePublishCompletedStatus";
 import { AddGroupInstanceHost } from "~/components/statutory/AddGroupInstanceHost";
 import { RevisionBanner } from "~/components/statutory/RevisionBanner";
 import { ItemEditor } from "~/components/editor/ItemEditor";
+import { itemEditorKey } from "~/components/editor/item-editor-key";
 import { ItemPaneEmptyState } from "~/components/editor/ItemPaneEmptyState";
 import { TagChipRow, type TagPin } from "~/components/editor/TagChipRow";
 import { SideRail } from "~/components/editor/SideRail";
@@ -1208,6 +1209,7 @@ export default function InspectionEditPage() {
 
  const itemEditorEl = state.activeItemId ? (
  <ItemEditor
+ key={itemEditorKey(state.currentSection?.id, state.activeItemId)}
  initialTab={isMobile ? "defects" : undefined}
  item={state.activeItem || undefined}
  sectionTitle={state.currentSection?.title}
