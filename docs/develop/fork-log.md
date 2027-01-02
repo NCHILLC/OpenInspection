@@ -20,6 +20,10 @@ behaviour by someone who assumed it was drift.
 made belong here. A commit range taken wholesale with nothing to say about it
 does not need a line.
 
+## Template phone preview shows the Defects tab the inspector gets — 2027-01-02 (#268)
+
+Since #164 the inspector's phone offers a Defects tab on every item, because a custom or library defect can always be added; the template editor's phone preview passed no add-defect handler, so it hid that tab on items with no prebuilt defects. The preview now passes an inert handler, like its other handlers, so its tab strip matches and adding there saves nothing. Upstream has no such change.
+
 ## Switching unit starts the item editor clean — 2027-01-02 (#267)
 
 A multi-unit inspection repeats the same section and item ids in every unit, so the #163 key (section and item) kept a half-written custom defect when the inspector switched unit, and submitting it filed it on the other unit. `KeyedItemEditor` now takes `unitId` and the inspection editor passes the active unit. Upstream solved the wider problem differently in `157efd5bc` (a draft store in `packages/field-ui`); this fork keeps the key and takes that store on a later merge if wanted.
