@@ -59,6 +59,8 @@ describe("preview parity — the author sees the inspector's component", () => {
                 onRating: inert,
                 onNotes: inert,
                 onNotesBlur: inert,
+                // The inspector can always add a defect, so their screen has the add-custom button (#268).
+                onAddCustomDefect: inert,
             } as never),
         );
         expect(preview).toContain(inspector);

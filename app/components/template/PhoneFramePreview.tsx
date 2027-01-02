@@ -81,6 +81,10 @@ export function PhoneFramePreview({
                     onRating={inert}
                     onNotes={inert}
                     onNotesBlur={inert}
+                    // The inspector can always add a defect, so their phone shows a Defects tab
+                    // even on an item with no prebuilt defects (#164). The inert handler gives the
+                    // preview that same tab strip; adding here saves nothing (#268).
+                    onAddCustomDefect={inert}
                 />
             </div>
         </div>
