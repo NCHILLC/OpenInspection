@@ -8,6 +8,15 @@ interface RepairItemOption {
   defaultRepairSummary: string; contractorTypeName: string | null;
 }
 
+// The editor remounts this panel on every item (#163), and a phone with no signal cannot read the
+// catalogue again. The last good read is kept for the life of the page (signing out loads a new page).
+let lastCatalog: RepairItemOption[] = [];
+
+/** For tests: start as a freshly loaded page does. */
+export function forgetRepairCatalog() {
+  lastCatalog = [];
+}
+
 export function RepairItemsPanel({
   attached, onAttach, onDetach,
 }: {
@@ -15,15 +24,19 @@ export function RepairItemsPanel({
   onAttach: (snap: AttachedRepairItem) => void;
   onDetach: (recommendationId: string) => void;
 }) {
-  const [catalog, setCatalog] = useState<RepairItemOption[]>([]);
+  const [catalog, setCatalog] = useState(lastCatalog);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
 
   useEffect(() => {
     let cancelled = false;
     fetch("/resources/repair-items", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((b) => { if (!cancelled) setCatalog((b as { items?: RepairItemOption[] }).items ?? []); })
+      .then(async (r) => {
+        if (!r.ok) return;
+        // Kept even when the inspector has already moved to another item.
+        lastCatalog = ((await r.json()) as { items?: RepairItemOption[] }).items ?? [];
+        if (!cancelled) setCatalog(lastCatalog);
+      })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);

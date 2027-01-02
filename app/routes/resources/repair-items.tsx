@@ -21,6 +21,9 @@ export interface RepairItemOption {
   contractorTypeName: string | null;
 }
 
+/** A failed read is not an empty catalogue: on a non-2xx the panel keeps its last good copy (#266). */
+const readFailed = () => Response.json({ items: [] as RepairItemOption[] }, { status: 502 });
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const token = await getToken(context, request);
   if (!token) return { items: [] as RepairItemOption[] };
@@ -30,7 +33,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       api.recommendations.index.$get({ query: {} }, { headers: { "x-token-relay": "1" } }),
       api.contractorTypes.index.$get({}, { headers: { "x-token-relay": "1" } }),
     ]);
-    if (!recRes.ok) return { items: [] as RepairItemOption[] };
+    if (!recRes.ok) return readFailed();
     const recs = ((await recRes.json()) as { data?: Array<{ id: string; name: string; category: string | null; defaultRepairSummary: string; recommendedContractorTypeId: string | null }> }).data ?? [];
     const cts = ctRes.ok ? (((await ctRes.json()) as { data?: Array<{ id: string; name: string }> }).data ?? []) : [];
     const ctName = new Map(cts.map((c) => [c.id, c.name]));
@@ -42,6 +45,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       })),
     };
   } catch {
-    return { items: [] as RepairItemOption[] };
+    return readFailed();
   }
 }
