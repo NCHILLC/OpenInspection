@@ -160,6 +160,9 @@ test.describe.serial('Phone drill-down navigation', () => {
         const itemUrl = `/inspections/${inspectionId}/edit?section=${SECTION_B.id}&item=${ITEM_B1.id}`;
         await gotoMobile(page, itemUrl, adminToken);
         await expectLevel(page, 'item');
+        // #164: every item has a Defects tab and a phone opens on it, so Notes is its own tab.
+        const notesTab = page.getByRole('tab', { name: 'Notes', exact: true });
+        await notesTab.click();
         const notes = page.locator('#notes-textarea');
         await notes.pressSequentially('leak at union');
         const box = (await page.getByRole('button', { name: 'Back to items' }).boundingBox())!;
@@ -170,6 +173,7 @@ test.describe.serial('Phone drill-down navigation', () => {
         await expectLevel(page, 'items');
 
         await page.getByText(ITEM_B1.label, { exact: false }).first().click();
+        await notesTab.click();
         await expect(notes).toHaveValue('leak at union');
     });
 
