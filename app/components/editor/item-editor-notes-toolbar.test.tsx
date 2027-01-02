@@ -23,7 +23,7 @@
  * canned text back through `onNotes`.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { ItemEditor } from "./ItemEditor";
 
 /** `Node.DOCUMENT_POSITION_FOLLOWING`, spelled out so the assertion does not
@@ -113,7 +113,8 @@ describe("ItemEditor — the moved control still inserts the comment", () => {
     fireEvent.click(trigger());
 
     expect(screen.getByRole("listbox")).toBeTruthy();
-    expect(screen.getByText(CANNED.title)).toBeTruthy();
+    // #164: the item now opens on Defects, which lists this entry too; the suggestion is the one in the list.
+    expect(within(screen.getByRole("listbox")).getByText(CANNED.title)).toBeTruthy();
     expect(document.activeElement).toBe(notes());
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
   });
