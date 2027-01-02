@@ -245,9 +245,16 @@ export function ItemEditor({
  // participate (that's the migration selling point — years of accumulated
  // language come along).
  const [libraryMatches, setLibraryMatches] = useState<LibraryMatch[]>([]);
+ // The tab strip, and the tab on screen: not `activeTab` when the item lacks that one. Up here for the search.
+ const tabs = (item?.tabs || {}) as ItemTabs;
+ const shownIds = shownTabIds(tabs, !!onAddCustomDefect);
+ // Visible canned tabs. Not a useMemo: three tabs at most.
+ const visibleTabs = shownIds.map((id) => ({ id, label: cannedTabLabel(id), count: getIncludedSet(tabs, result, id).size || undefined }));
+ const stripTabs = isPhone ? phoneTabs(visibleTabs) : visibleTabs;
+ const tab = resolveTab(activeTab, stripTabs);
  useEffect(() => {
  const q = defectQuery.trim();
- if (activeTab !== "defects" || q.length < 2 || !onSearchLibrary) {
+ if (tab !== "defects" || q.length < 2 || !onSearchLibrary) {
  setLibraryMatches([]);
  return;
  }
@@ -261,17 +268,11 @@ export function ItemEditor({
  }).catch(() => { /* search is best-effort */ });
  }, 250);
  return () => { cancelled = true; clearTimeout(t); };
- }, [defectQuery, activeTab, onSearchLibrary]);
+ }, [defectQuery, tab, onSearchLibrary]);
 
  if (!item) return null;
 
- const tabs = (item.tabs || {}) as ItemTabs;
- const shownIds = shownTabIds(tabs, !!onAddCustomDefect);
  const hasTabs = item.type === "rich" && shownIds.length > 0;
- // Visible canned tabs. Not a useMemo: it sits after the early return (rules-of-hooks).
- const visibleTabs = shownIds.map((id) => ({ id, label: cannedTabLabel(id), count: getIncludedSet(tabs, result, id).size || undefined }));
- const stripTabs = isPhone ? phoneTabs(visibleTabs) : visibleTabs;
- const tab = resolveTab(activeTab, stripTabs);
  const rawTabEntries = (tabs[tab] || []) as Array<CannedInfoComment | CannedDefect>;
  // B-20: the Defects tab is searchable — canned libraries grow long and the
  // inspector is hunting for "water stain" with one thumb on a roof.

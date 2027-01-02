@@ -210,7 +210,7 @@ export function CannedCommentTabs(props: CannedCommentTabsProps) {
       </div>
       {extraTab?.active ? extraTab.panel : (<>
       {/* B-20 — searchable defect library */}
-      {activeTab === "defects" && (phoneItemLabel !== undefined ? <PhoneDefectSearch {...props} itemLabel={phoneItemLabel} /> : rawTabEntries.length > 0 && (
+      {activeTab === "defects" && (phoneItemLabel !== undefined ? <PhoneDefectSearch {...props} itemLabel={phoneItemLabel} /> : (rawTabEntries.length > 0 || onAddCustomDefect) && (
         <input
           value={defectQuery}
           onChange={(e) => onDefectQueryChange(e.target.value)}

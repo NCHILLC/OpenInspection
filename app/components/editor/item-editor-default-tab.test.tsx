@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { m } from "~/paraglide/messages";
 import { ItemEditor } from "./ItemEditor";
 import { resolveTab, shownTabIds } from "./item-editor-tabs";
@@ -31,6 +31,22 @@ describe("ItemEditor's opening tab (#164)", () => {
     render(<ItemEditor {...base} initialTab="defects" item={item({ information: info, limitations: [], defects: [] })} />);
     expect(selected()).toEqual([expect.stringContaining(m.editor_item_tab_information())]);
     expect(screen.getAllByText(/Asphalt shingles/).length).toBeGreaterThan(0);
+  });
+
+  const search = (q: string) => fireEvent.change(screen.getByRole("textbox", { name: m.editor_canned_search_aria() }), { target: { value: q } });
+
+  it("searches the library on a Defects tab it fell back to", async () => {
+    const onSearchLibrary = vi.fn().mockResolvedValue([]);
+    render(<ItemEditor {...base} onSearchLibrary={onSearchLibrary} initialTab="information" item={item({ information: [], limitations: [], defects: defect })} />);
+    search("water");
+    await waitFor(() => expect(onSearchLibrary).toHaveBeenCalledWith("water"));
+  });
+
+  it("has a library search box on an item with no prebuilt defects", async () => {
+    const onSearchLibrary = vi.fn().mockResolvedValue([{ id: "l1", text: "Water stain at the ceiling.", severity: "significant" }]);
+    render(<ItemEditor {...base} onAddCustomDefect={vi.fn()} onSearchLibrary={onSearchLibrary} initialTab="defects" item={item({ information: info, limitations: [], defects: [] })} />);
+    search("water");
+    expect(await screen.findByText("Water stain at the ceiling.")).toBeTruthy();
   });
 
   it("keeps the tab asked for when the item has it", () => {
